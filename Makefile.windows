@@ -1,8 +1,7 @@
 # Run from an MSYS2 CLANG64 shell with a prepared native Windows Titan SDK.
 # Use a local NTFS checkout distinct from the Unix source/object tree.
 PREFIX ?= /c/Titan/sdk
-# The Windows SDK ships the compiler as its own program and keeps the frontend
-# script under share/lua/5.5/titan-compiler; the program resolves it itself.
+# The Windows SDK ships the compiler launcher and native driver under bin/.
 TITAN_COMPILER := $(abspath $(PREFIX))/bin/titanc.exe
 TITANC = "$(WINDOWS_PREFIX)/bin/titanc.exe"
 TITAN_JOBS := 1
@@ -10,7 +9,10 @@ WINDOWS_ROOT := $(shell cygpath -m "$(abspath .)")
 WINDOWS_PREFIX := $(shell cygpath -m "$(abspath $(PREFIX))")
 OUTPUT_DIR := build/windows/out
 WINDOWS_OUTPUT := $(shell cygpath -m "$(abspath $(OUTPUT_DIR))")
-RUNTIME_DLLS := lua55.dll libuv-1.dll libllhttp-9.4.dll libsqlite3-0.dll libcrypto-3-x64.dll libssl-3-x64.dll
+BASE_RUNTIME_DLLS := lua55.dll libuv-1.dll libllhttp-9.4.dll libsqlite3-0.dll
+CRYPTO_DLLS := $(notdir $(wildcard $(PREFIX)/bin/libcrypto-*.dll $(PREFIX)/bin/libcrypto.dll))
+SSL_DLLS := $(notdir $(wildcard $(PREFIX)/bin/libssl-*.dll $(PREFIX)/bin/libssl.dll))
+RUNTIME_DLLS := $(BASE_RUNTIME_DLLS) $(CRYPTO_DLLS) $(SSL_DLLS)
 BUILD_FLAGS := --incremental --output "$(WINDOWS_OUTPUT)" -j $(TITAN_JOBS) \
 	-DUSING_UV_SHARED=1 -I"$(WINDOWS_PREFIX)/include" -L"$(WINDOWS_PREFIX)/lib" \
 	-lcrypto --ldflag=-Wl,--stack,8388608
@@ -21,9 +23,7 @@ export RANLIB := llvm-ranlib
 export RC := llvm-rc
 export MSYS2_ARG_CONV_EXCL := *
 export TITAN_ROOT := $(WINDOWS_PREFIX)
-export TITAN_RUNTIME_PREBUILT := 1
-export TITAN_PROBE_CACHE_DISABLE := 1
-export TITAN_PATH_0_6 := $(WINDOWS_PREFIX)/lib/titan/0.6
+export TITAN_PATH_0_7 := $(WINDOWS_PREFIX)/lib/titan/0.7
 
 .DELETE_ON_ERROR:
 .PHONY: all core-test-build test clean require-clang64
@@ -31,30 +31,30 @@ export TITAN_PATH_0_6 := $(WINDOWS_PREFIX)/lib/titan/0.6
 
 require-clang64:
 	test "$(MSYSTEM)" = CLANG64
-	test -f "$(TITAN_COMPILER)" -a -f "$(PREFIX)/lib/titan/0.6/titan.dll" -a -f "$(PREFIX)/lib/titan/0.6/mk.dll"
+	test -f "$(TITAN_COMPILER)" -a -f "$(PREFIX)/lib/titan/0.7/titan.dll" -a -f "$(PREFIX)/lib/titan/0.7/mk.dll"
+	test "$(words $(CRYPTO_DLLS))" -eq 1 -a "$(words $(SSL_DLLS))" -eq 1
 
 # Both final images share compiler-owned objects, but keep relocatable payloads.
 all: require-clang64
 	+$(TITANC) $(BUILD_FLAGS) --exe "$(WINDOWS_OUTPUT)/bin/foundry-relay.exe" foundry_relay
-	mkdir -p build/windows/app/bin build/windows/app/lib/titan/0.6
+	mkdir -p build/windows/app/bin build/windows/app/lib/titan/0.7
 	set -e; for name in $(RUNTIME_DLLS); do cp "$(PREFIX)/bin/$$name" build/windows/app/bin/; done
-	cp "$(PREFIX)/lib/titan/0.6/titan.dll" "$(PREFIX)/lib/titan/0.6/mk.dll" build/windows/app/lib/titan/0.6/
+	cp "$(PREFIX)/lib/titan/0.7/titan.dll" "$(PREFIX)/lib/titan/0.7/mk.dll" build/windows/app/lib/titan/0.7/
 	cp THIRD_PARTY_NOTICES.md build/windows/app/
 	rm -rf build/windows/app/licenses
 	mkdir -p build/windows/app/licenses
-	cp "$(PREFIX)/share/titan/LICENSE" "$(PREFIX)/share/titan/THIRD_PARTY_NOTICES.md" build/windows/app/licenses/
-	cp -R "$(PREFIX)/share/titan/LICENSES" build/windows/app/licenses/
+	set -e; \
+	notices=$$(ls -d "$(PREFIX)"/lib/luarocks/rocks-5.5/titan/*/ | head -n 1); \
+	cp "$$notices/LICENSE" "$$notices/THIRD_PARTY_NOTICES.md" build/windows/app/licenses/; \
+	cp -R "$$notices/LICENSES" build/windows/app/licenses/
 	cp "$(OUTPUT_DIR)/bin/foundry-relay.exe" build/windows/app/bin/
-	cp "$(OUTPUT_DIR)/lib/titan/0.6/foundry_relay.dll" build/windows/app/lib/titan/0.6/
 
 core-test-build: require-clang64
 	+$(TITANC) $(BUILD_FLAGS) --test --tree . --test-dir tests --test-exclude tests.process_test --exe "$(WINDOWS_OUTPUT)/bin/relay-tests.exe" tests.api_test
-	mkdir -p build/windows/test/bin build/windows/test/lib/titan/0.6
+	mkdir -p build/windows/test/bin build/windows/test/lib/titan/0.7
 	set -e; for name in $(RUNTIME_DLLS); do cp "$(PREFIX)/bin/$$name" build/windows/test/bin/; done
-	cp "$(PREFIX)/lib/titan/0.6/titan.dll" "$(PREFIX)/lib/titan/0.6/mk.dll" build/windows/test/lib/titan/0.6/
+	cp "$(PREFIX)/lib/titan/0.7/titan.dll" "$(PREFIX)/lib/titan/0.7/mk.dll" build/windows/test/lib/titan/0.7/
 	cp "$(OUTPUT_DIR)/bin/relay-tests.exe" build/windows/test/bin/
-	mkdir -p build/windows/test/lib/titan/0.6/tests
-	cp "$(OUTPUT_DIR)/lib/titan/0.6/tests/api_test.dll" build/windows/test/lib/titan/0.6/tests/
 
 test: all core-test-build
 	powershell.exe -NoProfile -NonInteractive -File "$(WINDOWS_ROOT)/scripts/check-windows.ps1" -Application "$(WINDOWS_ROOT)/build/windows/app" -TestPayload "$(WINDOWS_ROOT)/build/windows/test" -ReadObj "$$(cygpath -m "$$(command -v llvm-readobj)")"

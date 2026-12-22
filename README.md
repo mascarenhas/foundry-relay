@@ -10,40 +10,39 @@ sessions served by the same binary.
 
 On Linux and macOS, `luarocks make` links the application, `titan-mk`, and
 Titan's standard provider into a standalone static executable installed at
-`<tree>/bin/foundry-relay`. On Windows, `luarocks make` installs the launcher
-and `foundry_relay.dll` via `titan-install.bat`, and
+`<tree>/bin/foundry-relay`. On Windows, `luarocks make` installs `foundry-relay.exe` (linking the app's
+modules directly against `titan.dll` and `mk.dll`), and
 [`Makefile.windows`](docs/build-and-testing.md#windows-build) packages a
-relocatable EXE launcher with application and runtime DLLs. Neither layout
+relocatable EXE with its provider and runtime DLLs. Neither layout
 invokes or depends on the Titan compiler at runtime.
 
 ## Build, install, and test
 
-Install a prepared Titan 0.6 SDK on `PATH` (including `luarocks`, `thread`,
+Install a prepared Titan 0.7 SDK on `PATH` (including `luarocks`, `thread`,
 `http`, `websocket`, `sqlite3`, `json`, `peg`, and compiled `titan.test`),
-the `titan-mk` (`~> 0.1`) rock, a C compiler, and OpenSSL 3.0+ development
+the `titan-mk` (`~> 0.2`) rock, a C compiler, and OpenSSL 3.0+ development
 headers with `pkg-config`.
 
 ```sh
 export PATH=/path/to/titan-prefix/bin:$PATH
-luarocks make foundry-relay-0.1.0-1.rockspec
-luarocks test foundry-relay-0.1.0-1.rockspec
-luarocks test foundry-relay-0.1.0-1.rockspec -- --filter='^tests[.]integration_test'
+luarocks make foundry-relay-0.2.0-1.rockspec
+luarocks test foundry-relay-0.2.0-1.rockspec
+luarocks test foundry-relay-0.2.0-1.rockspec -- --filter='^tests[.]integration_test'
 ```
 
-On Linux and macOS, `luarocks make foundry-relay-0.1.0-1.rockspec` compiles
+On Linux and macOS, `luarocks make foundry-relay-0.2.0-1.rockspec` compiles
 `build/foundry-relay` via `titanc --incremental --static --output build`
 against system OpenSSL and installs it as `<tree>/bin/foundry-relay` (remove
 with `luarocks remove foundry-relay`). `luarocks test` builds
 `build/foundry-relay` and `build/relay-tests` through
 [`scripts/rock-test.lua`](scripts/rock-test.lua) and runs the native test
-suite. On Windows, `luarocks make` installs `foundry-relay.exe` and publishes
-`foundry_relay.dll` via `titan-install.bat` (remove with
-`titan-uninstall foundry-relay`).
+suite. On Windows, `luarocks make` installs `foundry-relay.exe` (remove with
+`luarocks remove foundry-relay`).
 
 For `OPENSSL_MODE=bundled`, optional Chrome and OpenSSL test variables, and
 Windows rockspec and relocatable payload builds, see
 [Build and testing](docs/build-and-testing.md). For native executable line
-coverage (`luarocks test foundry-relay-0.1.0-1.rockspec -- --coverage`), see
+coverage (`luarocks test foundry-relay-0.2.0-1.rockspec -- --coverage`), see
 [Coverage](docs/coverage.md).
 
 ## Run

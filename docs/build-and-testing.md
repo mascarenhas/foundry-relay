@@ -2,46 +2,46 @@
 
 Both the `foundry-relay` server and its 15-module test suite compile directly
 to native code with `titanc`, orchestrated by
-[`foundry-relay-0.1.0-1.rockspec`](../foundry-relay-0.1.0-1.rockspec) (format
-`3.0`, `MIT` license, dependencies `lua ~> 5.5`, `titan ~> 0.6`, and
-`titan-mk ~> 0.1`) and [`scripts/rock-test.lua`](../scripts/rock-test.lua).
+[`foundry-relay-0.2.0-1.rockspec`](../foundry-relay-0.2.0-1.rockspec) (format
+`3.0`, `MIT` license, dependencies `lua ~> 5.5`, `titan ~> 0.7`, and
+`titan-mk ~> 0.2`) and [`scripts/rock-test.lua`](../scripts/rock-test.lua).
 Neither artifact depends on the Titan compiler at runtime. On POSIX, the server
 and test runner link statically against `titan-mk` and Titan's standard
-provider; on Windows, each image ships as a launcher executable plus
-application and runtime DLLs.
+provider; on Windows, each image links its own modules directly into the `.exe`
+and ships alongside the provider (`titan.dll`, `mk.dll`) and runtime DLLs.
 
 ## POSIX build
 
-Build on Linux or macOS against a prepared Titan 0.6 SDK containing `luarocks`,
+Build on Linux or macOS against a prepared Titan 0.7 SDK containing `luarocks`,
 `thread`, `http`, `websocket`, `sqlite3`, `json`, `peg`, and compiled
-`titan.test`, with the `titan-mk` (`~> 0.1`) rock installed in the same tree.
+`titan.test`, with the `titan-mk` (`~> 0.2`) rock installed in the same tree.
 Prepending the SDK's `bin` directory to `PATH` selects its compiler, LuaRocks,
 and matching providers without pinning a Titan source revision; see
 [Build, install, and test](../README.md#build-install-and-test) for quickstart
 commands.
 
-[`foundry-relay-0.1.0-1.rockspec`](../foundry-relay-0.1.0-1.rockspec) and
+[`foundry-relay-0.2.0-1.rockspec`](../foundry-relay-0.2.0-1.rockspec) and
 [`scripts/rock-test.lua`](../scripts/rock-test.lua) compile two native images
 under `build/`:
 
-- `luarocks make foundry-relay-0.1.0-1.rockspec` compiles root module
+- `luarocks make foundry-relay-0.2.0-1.rockspec` compiles root module
   `foundry_relay` (`--incremental --static --output build --exe
   build/foundry-relay foundry_relay`) and installs the standalone executable to
   `<tree>/bin/foundry-relay`. Remove it with `luarocks remove foundry-relay`.
-- `luarocks test foundry-relay-0.1.0-1.rockspec` invokes
+- `luarocks test foundry-relay-0.2.0-1.rockspec` invokes
   [`scripts/rock-test.lua`](../scripts/rock-test.lua), which compiles both
   `build/foundry-relay` and the native `titan.test` runner `build/relay-tests`
   (`--incremental --static --output build --test --tree . --test-dir tests
   --exe build/relay-tests`), collecting every `tests/*_test.titan` module, and
   runs `RELAY_TEST_EXECUTABLE=build/foundry-relay build/relay-tests`. Pass
   runner arguments after `--`, such as
-  `luarocks test foundry-relay-0.1.0-1.rockspec -- --filter='^tests[.]api_test'`.
+  `luarocks test foundry-relay-0.2.0-1.rockspec -- --filter='^tests[.]api_test'`.
 
 Both commands invoke `titanc` directly; the compiler owns import discovery,
 dependency scheduling, object certification, and final-link reuse. An unchanged
 build compiles and links nothing; the server and test runner share unchanged
 certified production `.o` files under `build/` and link against the installed
-static providers (`titan.a`, `mk.a`) in the tree's `lib/titan/0.6`. Generated
+static providers (`titan.a`, `mk.a`) in the tree's `lib/titan/0.7`. Generated
 C, headers, and objects preserve the repository layout under `build/`, while
 target-specific synthetic runner and entrypoint files live under
 `build/.titan-links/<key>/synthetic/`. Delete `build/` to force a clean rebuild.
@@ -53,31 +53,12 @@ spelling consistent across invocations so generated source locations do not
 shift and miss, and use distinct `--output` directories for incompatible tool
 or flag configurations.
 
-### OpenSSL modes and build variables
+### Build variables
 
-POSIX builds default to `OPENSSL_MODE=system`, matching Titan's default SDK.
-Install OpenSSL 3.0 or newer development files and `pkg-config`. Both the
-rockspec `build_command` and [`scripts/rock-test.lua`](../scripts/rock-test.lua)
-verify `openssl >= 3.0` and export `pkg-config --cflags openssl` /
-`pkg-config --libs openssl` via `TITAN_EXTRA_CPPFLAGS` and
-`TITAN_EXTRA_LDFLAGS`. The resulting executable embeds `titan-mk` and Titan's
-standard provider and dynamically links system OpenSSL at runtime.
+POSIX builds link `--static` directly; Titan 0.7 replays any required OpenSSL
+link flags recorded for `titan.ssl` automatically at final link.
 
-When the installed Titan SDK was built with bundled OpenSSL, pass
-`OPENSSL_MODE=bundled` in the environment to `luarocks make` and
-`luarocks test`. Bundled mode links the OpenSSL objects carried by the SDK
-without invoking `pkg-config`. `OPENSSL_MODE` must match the installed SDK; it
-does not rebuild or reconfigure that SDK.
-
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `OPENSSL_MODE` | `system` | `system` (`pkg-config`) or `bundled` (SDK-bundled OpenSSL) |
-| `COVERAGE_GCOV` / `GCOV` | `gcov` | Coverage backend command resolved by [`scripts/rock-test.lua`](../scripts/rock-test.lua) when `--coverage` is passed |
-| `TITAN_PROBE_CACHE_DISABLE` | unset | Set to `1` on restricted hosts so native-header probes do not write into an immutable SDK |
-
-On restricted hosts, point `CCACHE_DIR` at a writable directory and set
-`TITAN_PROBE_CACHE_DISABLE=1` so persistent native-header probes do not write
-into an immutable SDK (also useful after a failed sandboxed probe).
+On restricted hosts, point `CCACHE_DIR` at a writable directory.
 
 [`titan-config.lua`](../titan-config.lua) sets `include = { "./" }` and
 `source_module_roots = { "./" }` so the Titan language server resolves
@@ -88,28 +69,25 @@ executable-line coverage, see [Appendix B: Executable Line Coverage](coverage.md
 
 Windows builds target an experimentally supported native x64 Titan Windows SDK
 with WebSocket, compiled `titan.test.Case`/`run`, and `titan-mk` (`mk.dll`)
-installed. Because `--static` is unsupported on Windows, the root entry module
-is named `foundry_relay` ([`foundry_relay.titan`](../foundry_relay.titan)) so
-its compiled provider is `foundry_relay.dll` rather than colliding as
-`main.dll` inside shared `lib/titan/0.6`.
+installed. Because `--static` is unsupported on Windows, the executable links
+against the shared `titan.dll` and `mk.dll` providers inside `lib/titan/0.7`
+(Titan 0.7 links the application's own modules directly into
+`foundry-relay.exe` with no per-app DLL).
 
 ### LuaRocks install and test on Windows
 
-[`foundry-relay-0.1.0-1.rockspec`](../foundry-relay-0.1.0-1.rockspec) defines
-`platforms.windows` build, install, and `post_install` hooks:
+[`foundry-relay-0.2.0-1.rockspec`](../foundry-relay-0.2.0-1.rockspec) defines
+`platforms.windows` build and install rules:
 
-- `luarocks make foundry-relay-0.1.0-1.rockspec` builds
-  `build\bin\foundry-relay.exe` and `build\lib\titan\0.6\foundry_relay.dll`
-  with `titanc.exe`, installs `foundry-relay.exe` into `<tree>\bin`, stages
-  `foundry_relay.dll` into `$(PREFIX)\dist\modules\`, and runs
-  `titan-install.bat --path "$(PREFIX)"` to publish `foundry_relay.dll` into
-  `<tree>\lib\titan\0.6`. Remove the rock and published DLL cleanly with
-  `titan-uninstall foundry-relay`.
-- `luarocks test foundry-relay-0.1.0-1.rockspec` builds
+- `luarocks make foundry-relay-0.2.0-1.rockspec` builds
+  `build\bin\foundry-relay.exe` with `titanc.exe` and installs it into
+  `<tree>\bin` (it loads `titan.dll` and `mk.dll` from `<tree>\lib\titan\0.7`).
+  Remove the rock cleanly with `luarocks remove foundry-relay`.
+- `luarocks test foundry-relay-0.2.0-1.rockspec` builds
   `build\bin\foundry-relay.exe` and `build\bin\relay-tests.exe`
   (`--test-exclude tests.process_test`) via
   [`scripts/rock-test.lua`](../scripts/rock-test.lua) and runs the suite with
-  `PATH` and `TITAN_PATH_0_6` pointing at the SDK (`--coverage` is Linux and
+  `PATH` and `TITAN_PATH_0_7` pointing at the SDK (`--coverage` is Linux and
   macOS only).
 
 ### Relocatable payload packaging (`Makefile.windows`)
@@ -123,30 +101,29 @@ make -f Makefile.windows PREFIX=/c/Titan/sdk
 make -f Makefile.windows test PREFIX=/c/Titan/sdk
 ```
 
-`Makefile.windows` requires `titan.dll` and `mk.dll` in `$(PREFIX)/lib/titan/0.6`,
+`Makefile.windows` requires `titan.dll` and `mk.dll` in `$(PREFIX)/lib/titan/0.7`,
 selects `clang`, `llvm-ar`, `llvm-ranlib`, and `llvm-rc`, sets
-`TITAN_JOBS := 1`, `TITAN_RUNTIME_PREBUILT := 1`,
-`TITAN_PROBE_CACHE_DISABLE := 1`, `MSYS2_ARG_CONV_EXCL := *`,
+`TITAN_JOBS := 1`, `MSYS2_ARG_CONV_EXCL := *`,
 `-DUSING_UV_SHARED=1`, `-lcrypto`, and `--ldflag=-Wl,--stack,8388608`, and
-invokes the SDK's `bin/titanc.exe` directly (which locates its installation
-root and `share/lua/5.5/titan-compiler` frontend itself). Both targets pass
+invokes the SDK's `bin/titanc.exe` launcher directly. Both targets pass
 `--incremental --output`, sharing certified objects under `build/windows/out`
 while assembling two self-contained, compiler-free payloads without modifying
 the SDK:
 
 - **Application payload (`build/windows/app`)**: `bin/foundry-relay.exe`, six
   adjacent runtime DLLs (`lua55.dll`, `libuv-1.dll`, `libllhttp-9.4.dll`,
-  `libsqlite3-0.dll`, `libcrypto-3-x64.dll`, `libssl-3-x64.dll`),
-  `lib/titan/0.6/foundry_relay.dll`, `mk.dll`, and `titan.dll`,
+  `libsqlite3-0.dll`, and the `libcrypto-*.dll` and `libssl-*.dll` runtime DLLs
+  present in `$(PREFIX)/bin`, such as `libcrypto-4-x64.dll` and
+  `libssl-4-x64.dll` on OpenSSL 4 or `libcrypto-3-x64.dll` and
+  `libssl-3-x64.dll` on OpenSSL 3,
+  `lib/titan/0.7/mk.dll` and `titan.dll`,
   [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md), and SDK notices under
   `licenses/`. Run `bin/foundry-relay.exe` and retain the full `bin`, `lib`,
   and license layout.
 - **Test payload (`build/windows/test`)**: `bin/relay-tests.exe`, the same six
-  runtime DLLs, `lib/titan/0.6/titan.dll`, `lib/titan/0.6/mk.dll`, and
-  `lib/titan/0.6/tests/api_test.dll`. `core-test-build` discovers test modules
-  with `--test-dir tests --test-exclude tests.process_test` and passes the
-  explicit root `tests.api_test` so the packaged test provider keeps a
-  deterministic DLL path.
+  runtime DLLs, `lib/titan/0.7/titan.dll`, and `lib/titan/0.7/mk.dll`. `core-test-build`
+  discovers test modules with `--test-dir tests --test-exclude tests.process_test`
+  and links them directly into `relay-tests.exe`.
 
 `make -f Makefile.windows test` runs
 [`scripts/check-windows.ps1`](../scripts/check-windows.ps1) (local PowerShell
@@ -173,11 +150,11 @@ four end-to-end delivery checks:
    environment—forwarding `RELAY_TEST_OPENSSL` and `RELAY_TEST_CHROME` and
    placing `RELAY_TEST_BROWSER_PROFILES` in its scratch directory—and checks
    the `[==========] ... tests ran.` / `[  PASSED  ]` summary. Production
-   sessions call OpenSSL directly through `libcrypto-3-x64.dll`.
+   sessions call OpenSSL directly through the packaged `libcrypto-*.dll`.
 
 ## Test architecture
 
-`luarocks test foundry-relay-0.1.0-1.rockspec` executes `build/relay-tests`
+`luarocks test foundry-relay-0.2.0-1.rockspec` executes `build/relay-tests`
 with `RELAY_TEST_EXECUTABLE=build/foundry-relay` on POSIX (or
 `build\bin\relay-tests.exe` on Windows). The 15 native `tests/*_test.titan`
 modules partition across four verification layers (routing, logging, `413`

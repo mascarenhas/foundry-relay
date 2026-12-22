@@ -41,7 +41,6 @@ if windows then
       os.exit(2)
    end
    local env = 'set "CC=clang" && set "AR=llvm-ar" && set "RANLIB=llvm-ranlib" && set "RC=llvm-rc" && '
-      .. 'set "TITAN_RUNTIME_PREBUILT=1" && set "TITAN_PROBE_CACHE_DISABLE=1" && '
    local titanc = quote(scripts_dir .. "\\titanc.exe") .. " --incremental --output build"
       .. " -DUSING_UV_SHARED=1 -I" .. quote(sdk_dir .. "\\include") .. " -L" .. quote(sdk_dir .. "\\lib")
       .. " -lcrypto --ldflag=-Wl,--stack,8388608"
@@ -50,30 +49,19 @@ if windows then
    run(env .. titanc .. " --test --tree . --test-dir tests --test-exclude tests.process_test"
       .. " --exe build\\bin\\relay-tests.exe")
    -- The suite loads lua55.dll and native DLLs from the SDK bin directory,
-   -- its compiled test DLL from build\lib\titan\0.6, and titan.dll/mk.dll
+   -- its compiled test DLL from build\lib\titan\0.7, and titan.dll/mk.dll
    -- from the SDK provider directory.
-   run('set "PATH=' .. scripts_dir .. ';%PATH%" && set "TITAN_PATH_0_6=%CD%\\build\\lib\\titan\\0.6;'
-      .. sdk_dir .. '\\lib\\titan\\0.6" && '
+   run('set "PATH=' .. scripts_dir .. ';%PATH%" && set "TITAN_PATH_0_7=%CD%\\build\\lib\\titan\\0.7;'
+      .. sdk_dir .. '\\lib\\titan\\0.7" && '
       .. "build\\bin\\relay-tests.exe" .. arguments())
    os.exit(0)
 end
 
-local link_env = ""
-local openssl_mode = os.getenv("OPENSSL_MODE") or "system"
-if openssl_mode == "system" then
-   run("pkg-config --print-errors --exists 'openssl >= 3.0'")
-   local cflags = output("pkg-config --cflags openssl")
-   local libs = output("pkg-config --libs openssl")
-   link_env = "TITAN_EXTRA_CPPFLAGS=" .. quote(cflags or "") .. " TITAN_EXTRA_LDFLAGS=" .. quote(libs or "") .. " "
-elseif openssl_mode ~= "bundled" then
-   io.stderr:write("rock-test.lua: OPENSSL_MODE must be system or bundled\n")
-   os.exit(1)
-end
 local titanc = quote(scripts_dir .. "/titanc")
 
 if not coverage then
-   run(link_env .. titanc .. " --incremental --static --output build --exe build/foundry-relay foundry_relay")
-   run(link_env .. titanc .. " --incremental --static --output build --test --tree . --test-dir tests"
+   run(titanc .. " --incremental --static --output build --exe build/foundry-relay foundry_relay")
+   run(titanc .. " --incremental --static --output build --test --tree . --test-dir tests"
       .. " --exe build/relay-tests")
    run("RELAY_TEST_EXECUTABLE=build/foundry-relay build/relay-tests" .. arguments())
    os.exit(0)
@@ -81,27 +69,14 @@ end
 
 -- Coverage objects live in their own output trees, so ordinary builds are
 -- unaffected. The server and the suite reset and dump their counters
--- independently, so each image owns a separate tree.
+-- independently, so each image owns a separate tree. Titan 0.7 uses built-in
+-- relaxed-atomic LLVM line counters and writes reports without gcov or Python.
 local root = assert(output("pwd"), "cannot determine the working directory")
--- The relocated server in process_test runs without PATH, so its report
--- needs the gcov program (COVERAGE_GCOV, else GCOV, else gcov) by absolute
--- path; trailing words such as `llvm-cov gcov`'s stay as given.
-local gcov_command = os.getenv("COVERAGE_GCOV") or os.getenv("GCOV") or "gcov"
-local gcov_program, gcov_rest = gcov_command:match("^%s*(%S+)(.-)%s*$")
-if gcov_program and gcov_program:sub(1, 1) ~= "/" then
-   gcov_program = output("command -v " .. quote(gcov_program))
-end
-if not gcov_program or gcov_program:sub(1, 1) ~= "/" then
-   io.stderr:write("rock-test.lua: cannot resolve the gcov command '" .. gcov_command
-      .. "' to an absolute path; set COVERAGE_GCOV or GCOV\n")
-   os.exit(1)
-end
-local coverage_flags = " --coverage --coverage-gcov " .. quote(gcov_program .. gcov_rest)
-local clean_env = "env -u TITAN_FILTER -u GCOV_PREFIX -u GCOV_PREFIX_STRIP "
+local clean_env = "env -u TITAN_FILTER "
 run("rm -rf build/coverage-app build/coverage-tests")
-run(clean_env .. link_env .. titanc .. " --static --output build/coverage-app" .. coverage_flags
+run(clean_env .. titanc .. " --static --output build/coverage-app --coverage"
    .. " --exe build/coverage-app/foundry-relay foundry_relay")
-run(clean_env .. link_env .. titanc .. " --static --output build/coverage-tests" .. coverage_flags
+run(clean_env .. titanc .. " --static --output build/coverage-tests --coverage"
    .. " --test --tree . --test-dir tests --exe build/coverage-tests/relay-tests foundry_relay")
 run("mkdir -p build/coverage-app/.coverage/report build/coverage-tests/.coverage/report")
 run(clean_env .. "RELAY_TEST_EXECUTABLE=build/coverage-app/foundry-relay RELAY_TEST_COVERAGE_REPORT="

@@ -16,7 +16,7 @@ $ReadObj = (Resolve-Path $ReadObj).Path
 # --coff-imports includes both regular imports and delay imports. Inspect every
 # image in both payloads, including the standard provider and native DLLs.
 $private = @('lua55.dll', 'libuv-1.dll', 'libllhttp-9.4.dll',
-  'libsqlite3-0.dll', 'libcrypto-3-x64.dll', 'libssl-3-x64.dll')
+  'libsqlite3-0.dll')
 $system = @('kernel32.dll', 'ucrtbase.dll', 'advapi32.dll', 'user32.dll',
   'psapi.dll', 'iphlpapi.dll', 'userenv.dll', 'ws2_32.dll', 'dbghelp.dll',
   'ole32.dll', 'shell32.dll', 'gdi32.dll', 'crypt32.dll', 'bcrypt.dll',
@@ -27,10 +27,19 @@ foreach ($payload in @($Application, $TestPayload)) {
       throw "Missing adjacent runtime DLL: $name"
     }
   }
-  if (-not (Test-Path "$payload\lib\titan\0.6\titan.dll" -PathType Leaf)) {
+  if (-not (Test-Path "$payload\lib\titan\0.7\titan.dll" -PathType Leaf)) {
     throw 'Missing Titan standard provider'
   }
-  if (-not (Test-Path "$payload\lib\titan\0.6\mk.dll" -PathType Leaf)) {
+  $crypto = @(Get-ChildItem "$payload\bin" -File | Where-Object {
+      $_.Name -match '^libcrypto(-[a-zA-Z0-9][a-zA-Z0-9_.-]*)?\.dll$' })
+  $ssl = @(Get-ChildItem "$payload\bin" -File | Where-Object {
+      $_.Name -match '^libssl(-[a-zA-Z0-9][a-zA-Z0-9_.-]*)?\.dll$' })
+  if ($crypto.Count -ne 1 -or $ssl.Count -ne 1) {
+    throw "Expected one libcrypto and one libssl runtime DLL in $payload\bin"
+  }
+  $allowedPrivate = $private + @(
+    $crypto[0].Name.ToLowerInvariant(), $ssl[0].Name.ToLowerInvariant())
+  if (-not (Test-Path "$payload\lib\titan\0.7\mk.dll" -PathType Leaf)) {
     throw 'Missing titan-mk provider'
   }
   foreach ($file in (Get-ChildItem $payload -File -Recurse | Where-Object {
@@ -43,7 +52,7 @@ foreach ($payload in @($Application, $TestPayload)) {
     if ($names.Count -eq 0) { throw "Missing import table: $($file.Name)" }
     foreach ($entry in $names) {
       $name = $entry.Groups[1].Value.ToLowerInvariant()
-      if ($name -notin $private -and $name -notin $system -and
+      if ($name -notin $allowedPrivate -and $name -notin $system -and
           $name -notmatch '^api-ms-win-crt-[a-z0-9-]+\.dll$') {
         throw "Unpackaged or unexpected dependency in $($file.Name): $name"
       }
@@ -65,7 +74,7 @@ function Start-NativeProcess([string]$Executable, [string]$Directory,
   # Deliberately exclude MSYS2, LLVM, the compiler, and SDK module-path overrides.
   $process.StartInfo.EnvironmentVariables['PATH'] = "$env:SystemRoot\System32;$env:SystemRoot"
   foreach ($name in @('LUA_PATH', 'LUA_CPATH', 'LUA_PATH_5_5', 'LUA_CPATH_5_5',
-      'LUA_INIT', 'LUA_INIT_5_5', 'TITAN_PATH_0_6', 'TITAN_PATH', 'TITAN_ROOT')) {
+      'LUA_INIT', 'LUA_INIT_5_5', 'TITAN_PATH_0_7', 'TITAN_PATH', 'TITAN_ROOT')) {
     $process.StartInfo.EnvironmentVariables.Remove($name)
   }
   foreach ($name in $Environment.Keys) {
