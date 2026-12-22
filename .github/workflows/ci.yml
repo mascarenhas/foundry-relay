@@ -452,7 +452,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: C:/titan-sdk
-          key: titan-sdk-layout-v2-windows-2025-vs2026-${{ runner.arch }}-CLANG64-${{ env.TITAN_BUILD_PROFILE }}-openssl-${{ env.OPENSSL_MODE }}-${{ env.TITAN_RELEASE }}-${{ steps.release.outputs.commit }}-rock-${{ steps.release.outputs.rock-sha256 }}-toolchain-${{ steps.toolchain.outputs.digest }}
+          key: titan-sdk-layout-v2-windows-2025-vs2026-${{ runner.arch }}-CLANG64-${{ env.TITAN_BUILD_PROFILE }}-openssl-${{ env.OPENSSL_MODE }}-lua-${{ env.LUA_RELEASE }}-luarocks-${{ env.LUAROCKS_VERSION }}-${{ env.TITAN_RELEASE }}-${{ steps.release.outputs.commit }}-rock-${{ steps.release.outputs.rock-sha256 }}-toolchain-${{ steps.toolchain.outputs.digest }}
 
       # Bootstrap Titan's Lua 5.5.1 DLL/SDK and standalone LuaRocks 3.13.0
       # matching Titan's Makefile.win and scripts/install_windows_luarocks.sh,
