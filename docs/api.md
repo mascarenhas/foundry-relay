@@ -139,7 +139,9 @@ source order, and sends them as top-level fields of the WebSocket message (see
 [Chapter 2](routing.md) for the parameter compiler). The relay sets `type` and
 `requestId` itself and never forwards `clientId`. Undeclared fields, including
 `_scopes`, are dropped. A `false` or `0` body value counts as present; an empty
-query value counts as absent. When `data` is absent, an empty object is sent.
+query value counts as absent. A route that does not declare `data` sends an
+empty object; `POST /select`, where `data` is optional, omits it when absent,
+because the module treats an empty filter as matching every token.
 Explicit JSON nulls, nested or trailing in arrays, survive the round trip.
 
 Values are checked against their declared kind:

@@ -140,7 +140,14 @@ local function Browser:initialize(executable: string, headless: boolean, deadlin
     "--user-data-dir=" .. self.directory,
     "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0",
     "--no-first-run", "--no-default-browser-check", "about:blank" }
-  if headless then args[#args + 1] = "--headless=new" end
+  if headless then
+    args[#args + 1] = "--headless=new"
+    -- Foundry cannot load without WebGL. Without a usable GPU Chrome only
+    -- offers it through SwiftShader, which it no longer enables on its own.
+    args[#args + 1] = "--enable-unsafe-swiftshader"
+    -- Chrome's default 780x493 page is below Foundry's supported size.
+    args[#args + 1] = "--window-size=1440,900"
+  end
   -- Retain desktop/DBus integration while withholding relay REST secrets.
   -- SpawnOption overrides cannot remove variables; empty values are used.
   self.process = os.spawn(executable, args,

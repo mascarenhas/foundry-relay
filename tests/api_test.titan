@@ -95,6 +95,14 @@ function test_protocol_fields_are_owned_by_hub(_context: test.Context)
   test.assert(result["data"] is {string: value})
 end
 
+function test_absent_optional_data_is_not_invented(_context: test.Context)
+  local result = payload("POST", "/select", '{"uuids":["Scene.s.Token.t"],"overwrite":true}')
+  test.assert(result["data"] == nil, "select gained an empty filter that matches every token")
+  local filtered = payload("POST", "/select", '{"data":{"hidden":true}}')
+  local data: {string: value} = filtered["data"]
+  test.assert(data["hidden"] == true, "select lost its own filter")
+end
+
 function test_lossless_entity_data_and_speaker(_context: test.Context)
   local result = payload("POST", "/create", '{"entityType":"Actor","data":{"a":null,"tail":[1,null,null]}}')
   local data: {string: value} = result["data"]

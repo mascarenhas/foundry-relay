@@ -223,8 +223,10 @@ end
 function build_payload(endpoint: Endpoint, params: {string: string}, query: {string: string},
                        body: {string: value}): {string: value}
   local result: {string: value} = {}
+  local declares_data = false
   for index = 1, #endpoint.params do
     local param = endpoint.params[index]
+    if param.name == "data" then declares_data = true end
     local candidate, from_query = param:read(params, query, body)
     if candidate == nil then
       if param.required then raise "'" .. param.name .. "' is required" end
@@ -249,7 +251,9 @@ function build_payload(endpoint: Endpoint, params: {string: string}, query: {str
     if result["source"] == nil then result["source"] = "data" end
   else
   end
-  if result["data"] == nil then
+  -- An endpoint's own optional `data` stays absent: the module reads an empty
+  -- object in `select` as a filter that every token matches.
+  if result["data"] == nil and not declares_data then
     local data: {string: value} = {}
     result["data"] = data
   end
