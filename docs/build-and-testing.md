@@ -58,13 +58,7 @@ or flag configurations.
 POSIX builds link `--static` directly; Titan 0.7 replays any required OpenSSL
 link flags recorded for `titan.ssl` automatically at final link.
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `TITAN_PROBE_CACHE_DISABLE` | unset | Set to `1` on restricted hosts so native-header probes do not write into an immutable SDK |
-
-On restricted hosts, point `CCACHE_DIR` at a writable directory and set
-`TITAN_PROBE_CACHE_DISABLE=1` so persistent native-header probes do not write
-into an immutable SDK (also useful after a failed sandboxed probe).
+On restricted hosts, point `CCACHE_DIR` at a writable directory.
 
 [`titan-config.lua`](../titan-config.lua) sets `include = { "./" }` and
 `source_module_roots = { "./" }` so the Titan language server resolves
@@ -109,8 +103,7 @@ make -f Makefile.windows test PREFIX=/c/Titan/sdk
 
 `Makefile.windows` requires `titan.dll` and `mk.dll` in `$(PREFIX)/lib/titan/0.7`,
 selects `clang`, `llvm-ar`, `llvm-ranlib`, and `llvm-rc`, sets
-`TITAN_JOBS := 1`, `TITAN_RUNTIME_PREBUILT := 1`,
-`TITAN_PROBE_CACHE_DISABLE := 1`, `MSYS2_ARG_CONV_EXCL := *`,
+`TITAN_JOBS := 1`, `MSYS2_ARG_CONV_EXCL := *`,
 `-DUSING_UV_SHARED=1`, `-lcrypto`, and `--ldflag=-Wl,--stack,8388608`, and
 invokes the SDK's `bin/titanc.exe` launcher directly. Both targets pass
 `--incremental --output`, sharing certified objects under `build/windows/out`
@@ -119,7 +112,10 @@ the SDK:
 
 - **Application payload (`build/windows/app`)**: `bin/foundry-relay.exe`, six
   adjacent runtime DLLs (`lua55.dll`, `libuv-1.dll`, `libllhttp-9.4.dll`,
-  `libsqlite3-0.dll`, `libcrypto-3-x64.dll`, `libssl-3-x64.dll`),
+  `libsqlite3-0.dll`, and the `libcrypto-*.dll` and `libssl-*.dll` runtime DLLs
+  present in `$(PREFIX)/bin`, such as `libcrypto-4-x64.dll` and
+  `libssl-4-x64.dll` on OpenSSL 4 or `libcrypto-3-x64.dll` and
+  `libssl-3-x64.dll` on OpenSSL 3,
   `lib/titan/0.7/mk.dll` and `titan.dll`,
   [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md), and SDK notices under
   `licenses/`. Run `bin/foundry-relay.exe` and retain the full `bin`, `lib`,
@@ -154,7 +150,7 @@ four end-to-end delivery checks:
    environment—forwarding `RELAY_TEST_OPENSSL` and `RELAY_TEST_CHROME` and
    placing `RELAY_TEST_BROWSER_PROFILES` in its scratch directory—and checks
    the `[==========] ... tests ran.` / `[  PASSED  ]` summary. Production
-   sessions call OpenSSL directly through `libcrypto-3-x64.dll`.
+   sessions call OpenSSL directly through the packaged `libcrypto-*.dll`.
 
 ## Test architecture
 

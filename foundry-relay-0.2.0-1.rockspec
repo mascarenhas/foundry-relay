@@ -26,7 +26,6 @@ local unix_openssl = ''
 -- Windows (MSYS2 CLANG64 SDK) builds a single executable linking the app's
 -- modules directly (against titan.dll and mk.dll); --static is unsupported there.
 local windows_env = 'set "CC=clang" && set "AR=llvm-ar" && set "RANLIB=llvm-ranlib" && set "RC=llvm-rc" && '
-   .. 'set "TITAN_RUNTIME_PREBUILT=1" && set "TITAN_PROBE_CACHE_DISABLE=1" && '
 local windows_flags = ' -DUSING_UV_SHARED=1 -I"$(LUA_DIR)\\include" -L"$(LUA_DIR)\\lib" -lcrypto'
    .. ' --ldflag=-Wl,--stack,8388608'
 

@@ -41,7 +41,6 @@ if windows then
       os.exit(2)
    end
    local env = 'set "CC=clang" && set "AR=llvm-ar" && set "RANLIB=llvm-ranlib" && set "RC=llvm-rc" && '
-      .. 'set "TITAN_RUNTIME_PREBUILT=1" && set "TITAN_PROBE_CACHE_DISABLE=1" && '
    local titanc = quote(scripts_dir .. "\\titanc.exe") .. " --incremental --output build"
       .. " -DUSING_UV_SHARED=1 -I" .. quote(sdk_dir .. "\\include") .. " -L" .. quote(sdk_dir .. "\\lib")
       .. " -lcrypto --ldflag=-Wl,--stack,8388608"

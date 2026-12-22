@@ -9,7 +9,10 @@ WINDOWS_ROOT := $(shell cygpath -m "$(abspath .)")
 WINDOWS_PREFIX := $(shell cygpath -m "$(abspath $(PREFIX))")
 OUTPUT_DIR := build/windows/out
 WINDOWS_OUTPUT := $(shell cygpath -m "$(abspath $(OUTPUT_DIR))")
-RUNTIME_DLLS := lua55.dll libuv-1.dll libllhttp-9.4.dll libsqlite3-0.dll libcrypto-3-x64.dll libssl-3-x64.dll
+BASE_RUNTIME_DLLS := lua55.dll libuv-1.dll libllhttp-9.4.dll libsqlite3-0.dll
+CRYPTO_DLLS := $(notdir $(wildcard $(PREFIX)/bin/libcrypto-*.dll $(PREFIX)/bin/libcrypto.dll))
+SSL_DLLS := $(notdir $(wildcard $(PREFIX)/bin/libssl-*.dll $(PREFIX)/bin/libssl.dll))
+RUNTIME_DLLS := $(BASE_RUNTIME_DLLS) $(CRYPTO_DLLS) $(SSL_DLLS)
 BUILD_FLAGS := --incremental --output "$(WINDOWS_OUTPUT)" -j $(TITAN_JOBS) \
 	-DUSING_UV_SHARED=1 -I"$(WINDOWS_PREFIX)/include" -L"$(WINDOWS_PREFIX)/lib" \
 	-lcrypto --ldflag=-Wl,--stack,8388608
@@ -20,8 +23,6 @@ export RANLIB := llvm-ranlib
 export RC := llvm-rc
 export MSYS2_ARG_CONV_EXCL := *
 export TITAN_ROOT := $(WINDOWS_PREFIX)
-export TITAN_RUNTIME_PREBUILT := 1
-export TITAN_PROBE_CACHE_DISABLE := 1
 export TITAN_PATH_0_7 := $(WINDOWS_PREFIX)/lib/titan/0.7
 
 .DELETE_ON_ERROR:
@@ -31,6 +32,7 @@ export TITAN_PATH_0_7 := $(WINDOWS_PREFIX)/lib/titan/0.7
 require-clang64:
 	test "$(MSYSTEM)" = CLANG64
 	test -f "$(TITAN_COMPILER)" -a -f "$(PREFIX)/lib/titan/0.7/titan.dll" -a -f "$(PREFIX)/lib/titan/0.7/mk.dll"
+	test "$(words $(CRYPTO_DLLS))" -eq 1 -a "$(words $(SSL_DLLS))" -eq 1
 
 # Both final images share compiler-owned objects, but keep relocatable payloads.
 all: require-clang64
