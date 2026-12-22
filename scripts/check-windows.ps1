@@ -27,10 +27,10 @@ foreach ($payload in @($Application, $TestPayload)) {
       throw "Missing adjacent runtime DLL: $name"
     }
   }
-  if (-not (Test-Path "$payload\lib\titan\0.6\titan.dll" -PathType Leaf)) {
+  if (-not (Test-Path "$payload\lib\titan\0.7\titan.dll" -PathType Leaf)) {
     throw 'Missing Titan standard provider'
   }
-  if (-not (Test-Path "$payload\lib\titan\0.6\mk.dll" -PathType Leaf)) {
+  if (-not (Test-Path "$payload\lib\titan\0.7\mk.dll" -PathType Leaf)) {
     throw 'Missing titan-mk provider'
   }
   foreach ($file in (Get-ChildItem $payload -File -Recurse | Where-Object {
@@ -65,7 +65,7 @@ function Start-NativeProcess([string]$Executable, [string]$Directory,
   # Deliberately exclude MSYS2, LLVM, the compiler, and SDK module-path overrides.
   $process.StartInfo.EnvironmentVariables['PATH'] = "$env:SystemRoot\System32;$env:SystemRoot"
   foreach ($name in @('LUA_PATH', 'LUA_CPATH', 'LUA_PATH_5_5', 'LUA_CPATH_5_5',
-      'LUA_INIT', 'LUA_INIT_5_5', 'TITAN_PATH_0_6', 'TITAN_PATH', 'TITAN_ROOT')) {
+      'LUA_INIT', 'LUA_INIT_5_5', 'TITAN_PATH_0_7', 'TITAN_PATH', 'TITAN_ROOT')) {
     $process.StartInfo.EnvironmentVariables.Remove($name)
   }
   foreach ($name in $Environment.Keys) {

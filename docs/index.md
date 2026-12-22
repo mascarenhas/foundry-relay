@@ -41,7 +41,7 @@ The 20 flat production modules divide into five architectural layers.
 
 ### 1. Entrypoint and supervisor
 
-- `foundry_relay` ([`foundry_relay.titan`](../foundry_relay.titan)) — Standalone async entrypoint (named `foundry_relay` rather than `main` so Windows avoids `main.dll` collisions in shared `lib/titan/0.6`), `RELAY_LOG_LEVEL` bootstrap via `mk.log`, `SIGINT`/`SIGTERM` signal Tasks, and exit-code propagation.
+- `foundry_relay` ([`foundry_relay.titan`](../foundry_relay.titan)) — Standalone async entrypoint, `RELAY_LOG_LEVEL` bootstrap via `mk.log`, `SIGINT`/`SIGTERM` signal Tasks, and exit-code propagation.
 - `relay.server` ([`relay/server.titan`](../relay/server.titan)) — Owns the `mk.App`, `world_slots`, `Hub`, `Store`, headless `Manager`, coordinator loop, `on_exit` world retirement, and `on_pre_shutdown`/`on_post_shutdown` cleanup hooks.
 - `relay.messages` ([`relay/messages.titan`](../relay/messages.titan)) — Cross-thread `ControlAction` (16 variants), `ControlReply` (7 variants), and `ControlRequest` DTOs carrying data and channel endpoints (no raw transports).
 - `relay.control` ([`relay/control.titan`](../relay/control.titan)) — Request/reply coordinator RPC (`call`) and cancellation-shielded `notify` for `cancel`, `claim`, `unsubscribe`, and `session_discard`.
@@ -92,7 +92,7 @@ Use this index to jump directly to a Titan language or standard-library pattern 
 | Non-suspending `async.BufferedSubscription` producer/consumer queues | `Engine` (`outbox`) ([`relay/world.titan`](../relay/world.titan)) | [Ch. 1](threading.md) |
 | Asynchronous `sqlite3` transactions and synchronous `get_autocommit` rollback guards | `retry_operation`, `Store:pair` ([`relay/store.titan`](../relay/store.titan)) | [Ch. 3](persistence-and-logging.md) |
 | Nominal `interface` encapsulation, OpenSSL C FFI, stack C arrays, and `gc.finalizable` | `Key`, `NativeKey`, `generate`, `NativeKey:decrypt` ([`relay/session_crypto.titan`](../relay/session_crypto.titan)) | [Ch. 4](headless-sessions.md) |
-| LuaRocks packaging, native `titan.test` suites, white-box `.titan` test imports, and dual-tree `--coverage` | [`foundry-relay-0.1.0-1.rockspec`](../foundry-relay-0.1.0-1.rockspec), [`scripts/rock-test.lua`](../scripts/rock-test.lua), [`tests/threading_test.titan`](../tests/threading_test.titan) | [App. A](build-and-testing.md), [App. B](coverage.md) |
+| LuaRocks packaging, native `titan.test` suites, white-box `.titan` test imports, and dual-tree `--coverage` | [`foundry-relay-0.2.0-1.rockspec`](../foundry-relay-0.2.0-1.rockspec), [`scripts/rock-test.lua`](../scripts/rock-test.lua), [`tests/threading_test.titan`](../tests/threading_test.titan) | [App. A](build-and-testing.md), [App. B](coverage.md) |
 ## Table of contents
 
 ### Usage guides

@@ -11,8 +11,8 @@ set -euxo pipefail
 
 workspace=${1:?usage: package-smoke.sh ABSENT_WORKSPACE}
 sdk=${TITAN_PREFIX:?set TITAN_PREFIX to the Titan SDK}
-rockspec=foundry-relay-0.1.0-1.rockspec
-lib=$sdk/lib/titan/0.6
+rockspec=foundry-relay-0.2.0-1.rockspec
+lib=$sdk/lib/titan/0.7
 api_key=package-smoke-api-key
 pairing_code=SMOKE1
 
@@ -37,14 +37,14 @@ free_port() {
       '$l = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0); $l.Start(); $l.LocalEndpoint.Port; $l.Stop()' |
       tr -d '\r'
   else
-    python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'
+    perl -MSocket -e 'socket(my $s, PF_INET, SOCK_STREAM, 0) or die $!; bind($s, pack_sockaddr_in(0, inet_aton("127.0.0.1"))) or die $!; my ($p) = unpack_sockaddr_in(getsockname($s)); print "$p\n";'
   fi
 }
 
 # Only the system directories on PATH, and no Titan or Lua search overrides.
 # env stays the direct parent of the relay: on Unix it execs the relay itself.
 if ((windows)); then
-  clean_env=(env -u TITAN_PATH_0_6 -u TITAN_PATH -u TITAN_ROOT -u TITANC
+  clean_env=(env -u TITAN_PATH_0_7 -u TITAN_PATH -u TITAN_ROOT -u TITANC
     -u LUA_PATH -u LUA_CPATH -u LUA_PATH_5_5 -u LUA_CPATH_5_5 -u LUA_INIT -u LUA_INIT_5_5
     -u FOUNDRY_REST_API_KEY -u FOUNDRY_PAIRING_CODE PATH=/c/Windows/System32:/c/Windows)
 else
@@ -81,8 +81,9 @@ test -d "$rock_dir"
 if ((windows)); then
   exe=$sdk/bin/foundry-relay.exe
   test -f "$exe"
-  # titan-install published the application DLL beside titan.dll and mk.dll.
-  test -f "$lib/foundry_relay.dll"
+  # Titan 0.7 links app modules into foundry-relay.exe; shared providers stay in lib/titan/0.7.
+  test -f "$lib/titan.dll"
+  test -f "$lib/mk.dll"
 else
   exe=$sdk/bin/foundry-relay
   test -x "$exe"
@@ -138,14 +139,8 @@ test ! -s relay.out
 if grep -qF -e "$api_key" -e "$pairing_code" -e "$token" relay.log; then exit 1; fi
 cd - > /dev/null
 
-# 3. Remove the rock: LuaRocks owns the executable; on Windows titan-uninstall
-# also removes the published application DLL.
-if ((windows)); then
-  MSYS2_ARG_CONV_EXCL='*' cmd.exe /d /c "titan-uninstall.bat foundry-relay"
-  test ! -e "$lib/foundry_relay.dll"
-else
-  lr remove foundry-relay
-fi
+# 3. Remove the rock: LuaRocks owns the executable (no per-app DLL in Titan 0.7).
+lr remove foundry-relay
 test ! -e "$exe"
 test ! -e "$rock_dir"
 if lr show foundry-relay > /dev/null 2>&1; then exit 1; fi

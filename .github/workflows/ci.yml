@@ -19,13 +19,14 @@ env:
   # Titan release source rock, in the validation profile.
   LUA_RELEASE: v5.5.1-1
   LUAROCKS_VERSION: "3.13.0"
-  TITAN_RELEASE: v0.6.1
-  TITAN_ROCK: titan-0.6.1-1.src.rock
+  TITAN_RELEASE: v0.7.0
+  TITAN_ROCK: titan-0.7.0-1.src.rock
+  TITAN_NODE_VERSION: "26.15.0"
   TITAN_BUILD_PROFILE: validation
   # titan-mk comes from the mascarenhas/mk GitHub release until it is
   # published on LuaRocks.
-  MK_RELEASE: v0.1.0
-  MK_ROCK: titan-mk-0.1.0-1.src.rock
+  MK_RELEASE: v0.2.0
+  MK_ROCK: titan-mk-0.2.0-1.src.rock
 
 jobs:
   linux:
@@ -48,9 +49,28 @@ jobs:
         run: |
           sudo apt-get update
           sudo env DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y \
-            build-essential ca-certificates cmake curl git libreadline-dev libssl-dev \
-            pkg-config unzip
+            build-essential ca-certificates cmake curl git gnupg libreadline-dev libssl-dev \
+            lsb-release ninja-build pkg-config unzip zip
+          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key \
+            | sudo gpg --dearmor -o /usr/share/keyrings/llvm-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/llvm-archive-keyring.gpg] https://apt.llvm.org/noble/ llvm-toolchain-noble-23 main" \
+            | sudo tee /etc/apt/sources.list.d/llvm-23.list >/dev/null
+          sudo apt-get update
+          sudo env DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y \
+            clang-23 lld-23 llvm-23 llvm-23-dev libclang-23-dev libclang-cpp23-dev libclang-rt-23-dev
+          for tool in clang clang++ ld.lld llvm-ar llvm-ranlib llvm-nm llvm-objcopy llvm-objdump llvm-readelf llvm-dwarfdump llvm-dlltool llvm-config; do
+            sudo ln -sf "/usr/bin/${tool}-23" "/usr/local/bin/${tool}"
+          done
           echo "TITAN_PREFIX=$RUNNER_TEMP/titan-sdk" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.TITAN_NODE_VERSION }}
+
+      - name: Verify Node 26 JSPI support
+        run: |
+          node --version
+          node -e "if (typeof WebAssembly.Suspending !== 'function' || typeof WebAssembly.promising !== 'function') process.exit(1)"
 
       # A release can be re-cut under the same tag: the cache names the exact
       # source rock digest and the commit the tag currently selects.
@@ -143,9 +163,9 @@ jobs:
         run: &validate-unix-sdk |
           set -euo pipefail
           test -x "$TITAN_PREFIX/bin/titanc"
-          test -s "$TITAN_PREFIX/lib/titan/0.6/titan.a"
-          test -s "$TITAN_PREFIX/lib/titan/0.6/libtitan.a"
-          test "$(cat "$TITAN_PREFIX/etc/titan/build-profile")" = "$TITAN_BUILD_PROFILE"
+          test -s "$TITAN_PREFIX/lib/titan/0.7/titan.a"
+          test -s "$TITAN_PREFIX/lib/titan/0.7/lib/titan-runtime.a"
+          test "$(cat "$TITAN_PREFIX/lib/titan/0.7/build-profile")" = "$TITAN_BUILD_PROFILE"
           test "$("$TITAN_PREFIX/bin/titanc" --print-root)" = "$TITAN_PREFIX"
           echo "$TITAN_PREFIX/bin" >> "$GITHUB_PATH"
 
@@ -171,14 +191,14 @@ jobs:
             "https://github.com/mascarenhas/mk/releases/download/$MK_RELEASE/$MK_ROCK"
           echo "$MK_ROCK_SHA256  $MK_ROCK" | sha256sum --check --strict
           luarocks install "$MK_ROCK"
-          test -f "$TITAN_PREFIX/lib/titan/0.6/mk.so"
-          test -f "$TITAN_PREFIX/lib/titan/0.6/mk.a"
+          test -f "$TITAN_PREFIX/lib/titan/0.7/mk.so"
+          test -f "$TITAN_PREFIX/lib/titan/0.7/mk.a"
 
       - name: Lint the rockspec
-        run: luarocks lint foundry-relay-0.1.0-1.rockspec
+        run: luarocks lint foundry-relay-0.2.0-1.rockspec
 
       - name: Build and run the relay test suite
-        run: luarocks test foundry-relay-0.1.0-1.rockspec
+        run: luarocks test foundry-relay-0.2.0-1.rockspec
 
       - name: Install, run, and remove the foundry-relay rock
         run: bash .github/scripts/package-smoke.sh "$RUNNER_TEMP/fr-package-smoke"
@@ -197,17 +217,36 @@ jobs:
     steps:
       - name: Install build prerequisites
         run: |
-          brew install cmake make openssl@3 pkgconf readline
+          brew install llvm cmake make openssl@3 pkgconf readline
+          llvm_prefix="$(brew --prefix llvm)"
+          echo "$llvm_prefix/bin" >> "$GITHUB_PATH"
           echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
           {
+            echo "LLVM_PREFIX=$llvm_prefix"
+            echo "CC=$llvm_prefix/bin/clang"
+            echo "AR=$llvm_prefix/bin/llvm-ar"
+            echo "RANLIB=$llvm_prefix/bin/llvm-ranlib"
+            echo "TITAN_CLANG=$llvm_prefix/bin/clang"
+            echo "TITAN_AR=$llvm_prefix/bin/llvm-ar"
+            echo "OPENSSL_PREFIX=$(brew --prefix openssl@3)"
             # Homebrew's openssl@3 is keg-only; system-OpenSSL mode finds it here.
             echo "PKG_CONFIG_PATH=$(brew --prefix openssl@3)/lib/pkgconfig"
+            echo "SDKROOT=$(xcrun --show-sdk-path)"
             echo "TMPDIR=$(mktemp -d /private/tmp/fr-ci.XXXXXX)"
             echo "TITAN_PREFIX=$RUNNER_TEMP/titan-sdk"
             # /usr/bin/openssl is LibreSSL; the RSA-OAEP interoperability
             # cases in tests/session_crypto_test.titan need OpenSSL 3.
             echo "RELAY_TEST_OPENSSL=$(brew --prefix openssl@3)/bin/openssl"
           } >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.TITAN_NODE_VERSION }}
+
+      - name: Verify Node 26 JSPI support
+        run: |
+          node --version
+          node -e "if (typeof WebAssembly.Suspending !== 'function' || typeof WebAssembly.promising !== 'function') process.exit(1)"
 
       - uses: actions/checkout@v6
         with:
@@ -303,14 +342,14 @@ jobs:
             "https://github.com/mascarenhas/mk/releases/download/$MK_RELEASE/$MK_ROCK"
           echo "$MK_ROCK_SHA256  $MK_ROCK" | shasum -a 256 --check --strict
           luarocks install "$MK_ROCK"
-          test -f "$TITAN_PREFIX/lib/titan/0.6/mk.so"
-          test -f "$TITAN_PREFIX/lib/titan/0.6/mk.a"
+          test -f "$TITAN_PREFIX/lib/titan/0.7/mk.so"
+          test -f "$TITAN_PREFIX/lib/titan/0.7/mk.a"
 
       - name: Lint the rockspec
-        run: luarocks lint foundry-relay-0.1.0-1.rockspec
+        run: luarocks lint foundry-relay-0.2.0-1.rockspec
 
       - name: Build and run the relay test suite
-        run: luarocks test foundry-relay-0.1.0-1.rockspec
+        run: luarocks test foundry-relay-0.2.0-1.rockspec
 
       - name: Install, run, and remove the foundry-relay rock
         run: bash .github/scripts/package-smoke.sh "$RUNNER_TEMP/fr-package-smoke"
@@ -340,6 +379,16 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.TITAN_NODE_VERSION }}
+
+      - name: Export Node 26 directory for MSYS2 CLANG64
+        shell: pwsh
+        run: |
+          $nodeDir = Split-Path -Parent (Get-Command node).Source
+          "TITAN_NODE_WIN_DIR=$nodeDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
       - name: Install MSYS2 CLANG64 build tools
         uses: msys2/setup-msys2@v2
         with:
@@ -349,11 +398,13 @@ jobs:
           install: >-
             git make perl curl tar unzip
             mingw-w64-clang-x86_64-clang
+            mingw-w64-clang-x86_64-lld
             mingw-w64-clang-x86_64-llvm
             mingw-w64-clang-x86_64-make
             mingw-w64-clang-x86_64-cmake
             mingw-w64-clang-x86_64-ninja
             mingw-w64-clang-x86_64-openssl
+            mingw-w64-clang-x86_64-pkgconf
 
       # The relay's filesystem and SQLite tests need a fixed NTFS volume; D:
       # may be ReFS.
@@ -413,7 +464,7 @@ jobs:
         run: |
           set -euo pipefail
           unset LD
-          export PATH="/clang64/bin:$PATH"
+          export PATH="/clang64/bin:$(cygpath -u "$TITAN_NODE_WIN_DIR"):$PATH"
           mkdir -p /c/titan-src
           cd /c/titan-src
           curl -fL --retry 3 -o "$TITAN_ROCK" \
@@ -431,9 +482,10 @@ jobs:
           sdk=$(cygpath -u "$TITAN_PREFIX")
           test -x "$sdk/bin/titanc.exe"
           test -f "$sdk/bin/lua55.dll"
-          test -f "$sdk/lib/titan/0.6/titan.dll"
+          test -f "$sdk/lib/titan/0.7/titan.dll"
+          test -f "$sdk/lib/titan/0.7/lib/titan-runtime.a"
           # Native Windows programs end lines with CRLF.
-          test "$(tr -d '\r' < "$sdk/etc/titan/build-profile")" = "$TITAN_BUILD_PROFILE"
+          test "$(tr -d '\r' < "$sdk/lib/titan/0.7/build-profile")" = "$TITAN_BUILD_PROFILE"
           root=$("$sdk/bin/titanc.exe" --print-root | tr -d '\r')
           test "$(cygpath -m "$root")" = "$(cygpath -m "$TITAN_PREFIX")"
 
@@ -462,13 +514,13 @@ jobs:
             "https://github.com/mascarenhas/mk/releases/download/$MK_RELEASE/$MK_ROCK"
           echo "$MK_ROCK_SHA256  $MK_ROCK" | sha256sum --check --strict
           luarocks.exe --lua-version=5.5 --tree="$TITAN_PREFIX" install "$MK_ROCK"
-          test -f "$(cygpath -u "$TITAN_PREFIX")/lib/titan/0.6/mk.dll"
+          test -f "$(cygpath -u "$TITAN_PREFIX")/lib/titan/0.7/mk.dll"
 
       - name: Lint the rockspec
         run: |
           set -euo pipefail
           export PATH="$(cygpath -u "$TITAN_PREFIX")/bin:/clang64/bin:$PATH"
-          luarocks.exe --lua-version=5.5 --tree="$TITAN_PREFIX" lint foundry-relay-0.1.0-1.rockspec
+          luarocks.exe --lua-version=5.5 --tree="$TITAN_PREFIX" lint foundry-relay-0.2.0-1.rockspec
 
       # Builds the relocatable application and test payloads, audits every PE
       # import table, relocates the application to a Unicode path without the
@@ -487,7 +539,7 @@ jobs:
           unset LD
           export PATH="$(cygpath -u "$TITAN_PREFIX")/bin:/clang64/bin:$PATH"
           export RELAY_TEST_OPENSSL="$(cygpath -w /clang64/bin/openssl.exe)"
-          luarocks.exe --lua-version=5.5 --tree="$TITAN_PREFIX" test foundry-relay-0.1.0-1.rockspec
+          luarocks.exe --lua-version=5.5 --tree="$TITAN_PREFIX" test foundry-relay-0.2.0-1.rockspec
 
       - name: Install, run, and remove the foundry-relay rock
         run: |

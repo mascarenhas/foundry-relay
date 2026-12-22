@@ -13,9 +13,8 @@ Use the prepared Titan SDK and installed `titan-mk` rock selected for
 [Appendix A: POSIX build](build-and-testing.md#posix-build); the SDK must
 support native `--coverage`. Coverage mode is supported on Linux and macOS.
 
-On Linux, install GCC 14 or newer and the matching `gcov` binary (or Clang with
-`llvm-cov gcov`). Match `OPENSSL_MODE` to the installed SDK (system OpenSSL
-requires OpenSSL 3.0+ development headers and `pkg-config`).
+Titan 0.7 uses built-in relaxed-atomic LLVM line counters and writes reports
+without GCC, `gcovr`, or Python.
 
 ## Build and run
 
@@ -23,23 +22,17 @@ From the repository root, with the prepared SDK on `PATH`:
 
 ```sh
 export PATH=/path/to/titan-sdk/bin:$PATH
-luarocks test foundry-relay-0.1.0-1.rockspec -- --coverage
+luarocks test foundry-relay-0.2.0-1.rockspec -- --coverage
 ```
 
 [`scripts/rock-test.lua`](../scripts/rock-test.lua) handles `--coverage` by
 removing and cleanly rebuilding `build/coverage-app` and `build/coverage-tests`
-without `--incremental`, unsetting inherited `TITAN_FILTER`, `GCOV_PREFIX`, and
-`GCOV_PREFIX_STRIP`, and running the instrumented test runner (forwarding any
-extra arguments placed after `--coverage`).
-
-`OPENSSL_MODE` behaves identically to
-[POSIX build](build-and-testing.md#posix-build). To select the `gcov` backend,
-set `COVERAGE_GCOV` (checked first) or `GCOV` (default `gcov`).
-`scripts/rock-test.lua` resolves the leading program name to an absolute path
-(while keeping trailing arguments such as `llvm-cov gcov`'s `gcov` intact) so
-`test_relocated_executable_runs_without_compiler_or_provider` in
-[`tests/process_test.titan`](../tests/process_test.titan) can emit its coverage
-report even though it launches the relay child with
+without `--incremental`, unsetting inherited `TITAN_FILTER`, and running the
+instrumented test runner (forwarding any extra arguments placed after
+`--coverage`). Because Titan 0.7 emits coverage reports internally without an
+external `gcov` binary, `test_relocated_executable_runs_without_compiler_or_provider`
+in [`tests/process_test.titan`](../tests/process_test.titan) emits its report
+even though it launches the relay child with
 `PATH=/nonexistent-foundry-relay-tools`.
 
 Each covered image compiles into its own `--output` tree:
@@ -49,13 +42,10 @@ Each covered image compiles into its own `--output` tree:
 | Full native test runner | `build/coverage-tests/relay-tests` | `build/coverage-tests/.coverage/report/coverage.gcov` |
 | Relay child | `build/coverage-app/foundry-relay` | `build/coverage-app/.coverage/report/coverage.gcov` |
 
-Instrumented C, headers, objects, `.gcno` notes, and `.gcda` counters live in
-`.coverage` subdirectories inside each tree, leaving ordinary uninstrumented
-objects under `build/` untouched. Separate output trees are mandatory because
-both executables run concurrently during the test run: each binary resets its
-own `.gcda` counters on startup and dumps them at exit through Titan's embedded
-reporter. Sharing one `--output` directory would let the spawned child
-overwrite the test runner's live counters.
+Instrumented objects and reports live in `.coverage` subdirectories inside each
+tree, leaving ordinary uninstrumented objects under `build/` untouched. Separate
+output trees keep the test runner and the spawned child's report directories
+isolated when both executables run concurrently.
 
 During a `--coverage` run, [`scripts/rock-test.lua`](../scripts/rock-test.lua)
 sets `RELAY_TEST_EXECUTABLE=build/coverage-app/foundry-relay` and
@@ -67,10 +57,9 @@ path on `stdout` (`assert_stdout`), and joins the child before the runner exits
 and emits its own summary. Test failures preserve their normal non-zero exit
 status.
 
-Repeated runs reset `.gcda` counters while keeping `.gcno` notes. Leave
-coverage outputs at their original absolute build paths while executing them,
-and serialize runs that target the same counter tree. Local cases use loopback
-fixtures and private temporary files without requiring a live Foundry world.
+Each process initializes its relaxed-atomic counters in memory and writes its
+report on exit. Local cases use loopback fixtures and private temporary files
+without requiring a live Foundry world.
 
 ## Source selection and reports
 
@@ -93,9 +82,8 @@ reports retain unexecuted lines mapped back to the original `.titan` source
 files.
 
 See Titan's `doc/language/toolchain.md#native-source-coverage` at the selected
-SDK revision for coverage backend selection (`gcc-gcov` and `llvm-gcov`),
-`--coverage-module` filters, and optional `gcovr` report formats (`html`,
-`lcov`, `cobertura`).
+SDK revision for `--coverage-module` filters and built-in report formats
+(`html`, `lcov`, `cobertura`).
 
 ---
 
