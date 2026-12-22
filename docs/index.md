@@ -12,7 +12,7 @@ For deployment, operator environment variables, REST route contracts, and headle
 
 ## System architecture
 
-Three OS thread roles divide the server so no shared Lua heap or garbage collector spans threads. The **main thread** runs the `mk.App` HTTP listener and worker supervisor, owns the live world directory (`Hub`), coordinates headless browser sessions (`Manager`), and writes structured JSON logs to `stderr` via `mk.log`. Persistent **`mk` pool workers** (`WorkerMode.pool`) handle REST requests, enforce origin and API-key policy, translate 91 upstream REST routes, and serve Server-Sent Events (SSE). Per-connection **ephemeral session workers** (`WorkerMode.session` with `ephemeral = true`) own one authenticated Foundry WebSocket each, managing framing, heartbeats, request correlation, and non-blocking event fanout. Every thread attaches its own cooperative SQLite `Store` handle to the shared database file.
+Three OS thread roles divide the server so no shared Lua heap or garbage collector spans threads. The **main thread** runs the `mk.App` HTTP listener and worker supervisor, owns the live world directory (`Hub`), coordinates headless browser sessions (`Manager`), and writes structured JSON logs to `stderr` via `mk.log`. Persistent **`mk` pool workers** (`WorkerMode.pool`) handle REST requests, enforce origin and API-key policy, translate 91 upstream REST routes and three isometric-map routes, and serve Server-Sent Events (SSE). Per-connection **ephemeral session workers** (`WorkerMode.session` with `ephemeral = true`) own one authenticated Foundry WebSocket each, managing framing, heartbeats, request correlation, and non-blocking event fanout. Every thread attaches its own cooperative SQLite `Store` handle to the shared database file.
 
 ```mermaid
 flowchart LR
@@ -56,9 +56,9 @@ The 20 flat production modules divide into five architectural layers.
 
 ### 3. HTTP routing, wire JSON, and REST workers
 
-- `relay.routes` ([`relay/routes.titan`](../relay/routes.titan)) — Builds the `mk.App` with `WorkerMode.pool` (REST/SSE) and ephemeral `WorkerMode.session` (`/relay`), global admission logging (`mk.middleware.logger`), `origin_policy`, `reject_malformed_target`, `mk.middleware.recover`, per-route `mk.middleware.keyauth`, and 17 local routes ahead of 91 upstream forwarding routes.
+- `relay.routes` ([`relay/routes.titan`](../relay/routes.titan)) — Builds the `mk.App` with `WorkerMode.pool` (REST/SSE) and ephemeral `WorkerMode.session` (`/relay`), global admission logging (`mk.middleware.logger`), `origin_policy`, `reject_malformed_target`, `mk.middleware.recover`, per-route `mk.middleware.keyauth`, and 17 local routes ahead of the 94 forwarding routes.
 - `relay.wire` ([`relay/wire.titan`](../relay/wire.titan)) — Lossless JSON `decode`/`encode` over a private zero-field `Null` sentinel and hoisted 16 MiB / depth-64 option constants.
-- `relay.api` ([`relay/api.titan`](../relay/api.titan)) — Closed-union catalog (`ParamKind`, `ParamSource`, `EndpointKind`) for all 91 upstream endpoints, coercion, cross-field validation, and Base64 binary framing.
+- `relay.api` ([`relay/api.titan`](../relay/api.titan)) — Closed-union catalog (`ParamKind`, `ParamSource`, `EndpointKind`) for all 94 forwarding endpoints, coercion, cross-field validation, and Base64 binary framing.
 - `relay.api_worker` ([`relay/api_worker.titan`](../relay/api_worker.titan)) — `mk` pool-worker `initializer` (`Store` + 4-lease reply `Pool` with `wctx:defer_cleanup`), plain REST handlers, two-phase headless session publication, and 15-second keepalive SSE streaming.
 
 ### 4. Persistence, configuration, and logging
@@ -98,7 +98,7 @@ Use this index to jump directly to a Titan language or standard-library pattern 
 ### Usage guides
 
 - **[Configuration, Deployment, and Logging](configuration.md)** — Core environment variables, pairing and token rotation, reverse-proxy TLS and `Origin` policy, SQLite `0600` permissions, structured `stderr` logs, and shutdown behavior.
-- **[HTTP and WebSocket API](api.md)** — Local routes, pairing and `/relay` authentication, event streams, parameter coercion, binary upload/download framing, deadlines, and all 91 forwarding routes.
+- **[HTTP and WebSocket API](api.md)** — Local routes, pairing and `/relay` authentication, event streams, parameter coercion, binary upload/download framing, deadlines, and all 94 forwarding routes.
 - **[Headless Foundry Sessions](sessions.md)** — Chromium and Flatpak profile setup, RSA-2048 OAEP credential handshakes, runnable Node.js and Python clients, and startup failure diagnostics.
 
 ### Implementation chapters

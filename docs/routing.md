@@ -35,10 +35,10 @@ Global middleware runs in exact registration order ahead of every routing outcom
 3. **Malformed target rejection (`reject_malformed_target`)**: converts any `ctx:target_error()` into `mk.HttpError(400, problem)`.
 4. **Exception recovery (`mk.middleware.recover`)**: `invalid_request` logs `async.OperationError` as `http_request_failed` (`reason = "io_failure"`) and non-string unexpected errors as `reason = "internal_failure"`, converting every unexpected failure into `mk.HttpError(400, "invalid request", "invalid_request", failure)` without leaking internal error text.
 
-Route registration places 17 local routes ahead of the 91 upstream forwarding routes returned by `api.definitions()`. Specific local paths therefore always win before any parameterized forwarding route runs; [api.md](api.md) documents the complete external route catalog:
+Route registration places 17 local routes ahead of the 94 forwarding routes returned by `api.definitions()`. Specific local paths therefore always win before any parameterized forwarding route runs; [api.md](api.md) documents the complete external route catalog:
 
 - Five unauthenticated routes (`/health`, `/auth/pair`, `/api/self-unpair`, `/api/clients/:clientId/active`, and `/relay`, which carries its own ephemeral `WorkerMode.session`) register directly without `keyauth`.
-- Every remaining local route (clients, headless sessions, and the six SSE subscribe routes) and all 91 forwarding routes register `api_key_check(settings)` as their leading route handler. Because `keyauth` is attached per route rather than globally, unmatched paths return `404` and wrong methods return `405` before API-key enforcement returns `401`.
+- Every remaining local route (clients, headless sessions, and the six SSE subscribe routes) and all 94 forwarding routes register `api_key_check(settings)` as their leading route handler. Because `keyauth` is attached per route rather than globally, unmatched paths return `404` and wrong methods return `405` before API-key enforcement returns `401`.
 - `api_key_check` configures `mk.middleware.keyauth` with `Extractor.single_header("x-api-key")` and constant-time `config.secret_equal`; on missing, repeated, or mismatched keys, `keyauth` sets `WWW-Authenticate: ApiKey realm="Restricted"` and raises `401`.
 - `relay_error` (`Config.error_handler`) normalizes every `mk.HttpError` into `{"error": ...}` via `api_worker.error_response`, mapping router `404`/`405` messages to `"route not found"` (never echoing the request target) and both `missing_api_key` and `invalid_api_key` to `"invalid API key"`.
 
@@ -76,7 +76,7 @@ end
 
 Because `Null` is module-private, no external value can forge it, and every JSON `null` survives `decode` and `encode` verbatim without allocating per-call option records. `wire.object` verifies that a decoded payload is `{string: value}`, and `wire.text` extracts optional string fields with a fallback.
 
-[`relay/api.titan`](../relay/api.titan) models all 91 upstream Foundry forwarding endpoints declaratively through three closed tagged unions (`ParamKind`, `ParamSource`, and `EndpointKind`):
+[`relay/api.titan`](../relay/api.titan) models all 94 forwarding endpoints (91 upstream and three for isometric maps) declaratively through three closed tagged unions (`ParamKind`, `ParamSource`, and `EndpointKind`):
 
 ```titan
 union ParamKind

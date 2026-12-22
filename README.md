@@ -100,6 +100,6 @@ Pass `clientId` when more than one world is online;
 | Guide | Topics |
 | --- | --- |
 | [Configuration, Deployment, and Logging](docs/configuration.md) | Environment variables, reverse proxies and CORS origins, SQLite permissions, JSON stderr logs, and shutdown |
-| [HTTP and WebSocket API](docs/api.md) | Local routes, pairing, event streams, deadlines, upstream differences, and all 91 forwarding routes |
+| [HTTP and WebSocket API](docs/api.md) | Local routes, pairing, event streams, deadlines, upstream differences, isometric maps, and all 94 forwarding routes |
 | [Headless Foundry Sessions](docs/sessions.md) | Browser setup, RSA-OAEP credential encryption, Node.js and Python examples, and session lifecycle |
 | [Inside `foundry-relay`](docs/index.md) | Multi-threaded Titan architecture, code walkthroughs, native and Windows builds, coverage, and retired records |

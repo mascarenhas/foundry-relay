@@ -39,7 +39,7 @@ end
 
 function test_catalog_is_complete(context: test.Context)
   local endpoints = api.definitions()
-  test.assert(#endpoints == 91, "forwarding endpoint coverage changed")
+  test.assert(#endpoints == 94, "forwarding endpoint coverage changed")
   test.assert(endpoints is const {api.Endpoint}, "catalog array is not const")
   test.assert(api.is_known_action("entity") and api.is_known_action("use-item"),
               "known action check rejected valid actions")
@@ -205,6 +205,22 @@ function test_screenshot_nested_data(_context: test.Context)
   local reply = api.response(api.endpoint_for("GET /sheet"), result)
   test.assert(reply.body == "x" and reply.content_type == "image/png")
   test.assert(reply.headers["X-Image-Width"] == "640" and reply.headers["X-Image-Height"] == "480")
+end
+
+function test_isomap_view_and_image(_context: test.Context)
+  local view = payload("POST", "/isomap/view?zoom=0.5",
+    '{"tokens":["Scene.s.Token.t"],"select":[],"surface":"","userId":"player"}')
+  local framed: {value} = view["tokens"]
+  local selected: {value} = view["select"]
+  test.assert(view["zoom"] == 0.5 and framed[1] == "Scene.s.Token.t")
+  test.assert(#selected == 0 and view["surface"] == "", "clearing the selection or surface was dropped")
+  test.assert(view["userId"] == nil, "a view of the Gamemaster's map looked scoped to a player")
+  local endpoint = api.endpoint_for("GET /isomap/image")
+  local result = wire.object('{"type":"isomap-image-result","imageData":"data:image/jpeg;base64,eA==","width":1440,"height":900,"mimeType":"image/jpeg"}')
+  local reply = api.response(endpoint, result, "jpeg")
+  test.assert(reply.body == "x" and reply.content_type == "image/jpeg" and reply.headers["X-Image-Width"] == "1440")
+  local refused = api.response(endpoint, wire.object('{"error":"The viewed Scene is not an isometric map."}'), "png")
+  test.assert(refused.status == 400 and refused.content_type == "application/json")
 end
 
 function test_upload_requires_data_url(_context: test.Context)

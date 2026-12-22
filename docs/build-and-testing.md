@@ -163,7 +163,7 @@ body-limit, and `WWW-Authenticate` `401` middleware primitives are covered by
 
 | Layer | Test modules | Coverage focus |
 | --- | --- | --- |
-| Unit & boundaries | `api_test`, `store_test`, `session_crypto_test`, `cdp_test` | 91-endpoint `mk.router` integration, parameter validation, and Base64 framing, SQLite schema/mode/pairing reuse, RSA-OAEP interop, single-flight CDP timeouts and error sanitization |
+| Unit & boundaries | `api_test`, `store_test`, `session_crypto_test`, `cdp_test` | 94-endpoint `mk.router` integration, parameter validation, and Base64 framing, SQLite schema/mode/pairing reuse, RSA-OAEP interop, single-flight CDP timeouts and error sanitization |
 | Concurrency & lifecycle | `store_concurrency_test`, `replies_test`, `protocol_test`, `threading_test`, `sessions_test` | 4-thread `SQLITE_BUSY` retry, 4-lease reply pool FIFO and channel replacement, WebSocket world engine and reconnect quiescence, `mk` pool/session dispatch and cancelled credential revocation, `sessions.Manager` admission and cleanup quarantine |
 | Browser & HTTP/WS integration | `browser_test`, `foundry_session_test`, `integration_test`, `logging_http_test`, `session_http_test` | Fake-child and installed-Chromium lifecycle, Foundry preload/join/readiness verification, loopback REST/WebSocket/SSE forwarding, `mk.middleware.logger` admission + single-timeout logging, two-phase HTTP session publication |
 | Standalone delivery | `process_test` | Relocated static binary launched with stripped `PATH`/`TITAN_*`/`LUA_*`, live pair/WS/SSE lifecycle, graceful `SIGTERM` shutdown, credential-free JSON `stderr`, and child coverage report check |

@@ -580,6 +580,14 @@ do
       {Param("actorUuid", KIND_STRING, SRC_BQ, true), Param("clientId", KIND_STRING, SRC_Q, false), Param("abilityUuid", KIND_STRING, SRC_BQ, false), Param("abilityName", KIND_STRING, SRC_BQ, false), Param("targetUuid", KIND_STRING, SRC_BQ, false), Param("targetName", KIND_STRING, SRC_BQ, false), Param("userId", KIND_STRING, SRC_QB, false)}, 10000, EP_STANDARD),
     Endpoint("POST /dnd5e/use-item", "POST", "/dnd5e/use-item", "use-item",
       {Param("actorUuid", KIND_STRING, SRC_BQ, true), Param("clientId", KIND_STRING, SRC_Q, false), Param("abilityUuid", KIND_STRING, SRC_BQ, false), Param("abilityName", KIND_STRING, SRC_BQ, false), Param("targetUuid", KIND_STRING, SRC_BQ, false), Param("targetName", KIND_STRING, SRC_BQ, false), Param("userId", KIND_STRING, SRC_QB, false)}, 10000, EP_STANDARD),
+    -- Not upstream routes: the foundry-isomap module registers these two actions with the REST API
+    -- module. A picture shows what the connected Gamemaster sees, so neither takes a `userId`.
+    Endpoint("GET /isomap/view", "GET", "/isomap/view", "isomap-view",
+      {Param("clientId", KIND_STRING, SRC_Q, false)}, 30000, EP_STANDARD),
+    Endpoint("POST /isomap/view", "POST", "/isomap/view", "isomap-view",
+      {Param("clientId", KIND_STRING, SRC_Q, false), Param("cellX", KIND_NUMBER, SRC_BQ, false), Param("cellY", KIND_NUMBER, SRC_BQ, false), Param("zoom", KIND_NUMBER, SRC_BQ, false), Param("fit", KIND_BOOLEAN, SRC_BQ, false), Param("tokens", KIND_ARRAY, SRC_BQ, false), Param("select", KIND_ARRAY, SRC_BQ, false), Param("surface", KIND_STRING, SRC_BQ, false)}, 30000, EP_STANDARD),
+    Endpoint("GET /isomap/image", "GET", "/isomap/image", "isomap-image",
+      {Param("clientId", KIND_STRING, SRC_Q, false), Param("format", KIND_STRING, SRC_Q, false), Param("quality", KIND_NUMBER, SRC_Q, false), Param("width", KIND_NUMBER, SRC_Q, false)}, 30000, EP_IMAGE),
   }
   local by_key: {string: Endpoint} = {}
   local actions: {string: boolean} = {}

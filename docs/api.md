@@ -1,7 +1,7 @@
 # HTTP and WebSocket API
 
 External HTTP, Server-Sent Events, and WebSocket contract for `foundry-relay`.
-Local routes take precedence over the 91 forwarding routes. For environment
+Local routes take precedence over the 94 forwarding routes. For environment
 configuration, reverse proxies, and logging, see
 [Configuration, Deployment, and Logging](configuration.md); for internal
 routing, request translation, and worker threading, see
@@ -127,10 +127,11 @@ each authentication, so it can enable only the hooks in use. See
 
 ## Forwarding behavior
 
-The relay forwards 91 declarations from the reference Go relay to the selected
-world. Pass `userId` (a Foundry user ID or username) to request
-permission-scoped operations; when it is omitted, the module uses the connected
-GM's authority. The D&D5e routes require a compatible D&D5e world.
+The relay forwards 91 declarations from the reference Go relay, and three for
+[isometric maps](#isometric-maps), to the selected world. Pass `userId` (a
+Foundry user ID or username) to request permission-scoped operations; when it
+is omitted, the module uses the connected GM's authority. The D&D5e routes
+require a compatible D&D5e world.
 
 ### Parameters
 
@@ -171,17 +172,17 @@ matching Foundry `className`. Most other defaults are applied by the module.
 
 A successful reply is the complete Foundry result object, including its
 `<action>-result` type and the relay's request ID. A result with a top-level
-`error` field is returned unchanged with status 400. Three routes decode binary
+`error` field is returned unchanged with status 400. Four routes decode binary
 responses unless `format=base64` is given:
 
 - `GET /download` decodes `fileData` and sets `Content-Type` from `mimeType`
   (default `application/octet-stream`) and an attachment `Content-Disposition`
   from the file name.
-- `GET /sheet` and `GET /scene/image` decode `imageData` (top-level or inside
-  `data`), set `Content-Type` from `mimeType` (default `image/png`), and add
-  `X-Image-Width` and `X-Image-Height` when the result has numeric dimensions.
-  Both default to `format` `png` and `quality` `0.9`; `/sheet` also defaults
-  `scale` to `1`.
+- `GET /sheet`, `GET /scene/image`, and `GET /isomap/image` decode `imageData`
+  (top-level or inside `data`), set `Content-Type` from `mimeType` (default
+  `image/png`), and add `X-Image-Width` and `X-Image-Height` when the result
+  has numeric dimensions. All default to `format` `png` and `quality` `0.9`;
+  `/sheet` also defaults `scale` to `1`.
 
 A result without file or image data is returned as JSON, and
 `GET /scene/image/raw` always returns the module's ordinary JSON result.
@@ -192,6 +193,51 @@ other `Content-Type` is uploaded raw: the relay encodes it as a data URL with
 that content type and reads the other parameters from the query. Files pass
 through Foundry's file API and are not stored by the relay.
 
+### Isometric maps
+
+On a Scene drawn by the
+[Isometric Maps](https://github.com/mascarenhas/foundry-isomap) module,
+`GET /scene/image` returns the empty canvas underneath. Use these routes
+instead. They work in live and headless sessions and need a version of that
+module that supports them; an older one, or a world without it, never answers,
+and the relay returns 408.
+
+`GET /isomap/view` describes the map on screen in `data`: `sceneId`,
+`sceneName`, `levelId`, `columns`, `rows`, the cell at the center (`cellX`,
+`cellY`; cell 0, 0 is the map's first), `zoom`, `width` and `height` in CSS
+pixels, `surface`, `surfaces`, and the UUIDs of the `selected` Tokens.
+
+`POST /isomap/view` changes the view, waits until the result is on screen, and
+returns the same description:
+
+| Parameter | Effect |
+| --- | --- |
+| `cellX` and `cellY` | Centers a cell |
+| `fit` | `true` shows the whole map |
+| `tokens` | Frames these Tokens (UUIDs or IDs) with some surroundings |
+| `zoom` | Sets the scale; the map limits it. Combines with any of the above |
+| `select` | Selects exactly these Tokens; `[]` selects none |
+| `surface` | Shows a map with decks up to this surface; an empty string shows all |
+
+Give at most one of `cellX` and `cellY`, `fit`, or `tokens`. A refused request
+returns 400 and changes nothing.
+
+`GET /isomap/image` returns the map as it is on screen, without Foundry's
+interface. `width` scales it down; `format` is `png`, `jpeg`, or `base64`. A
+picture over the 16 MiB message limit returns 400: ask for `jpeg` or a smaller
+`width`.
+
+```sh
+curl -X POST -H "x-api-key: $FOUNDRY_REST_API_KEY" -H 'Content-Type: application/json' \
+  -d '{"tokens":["Scene.abc.Token.def"]}' http://127.0.0.1:3010/isomap/view
+curl -H "x-api-key: $FOUNDRY_REST_API_KEY" -o map.png http://127.0.0.1:3010/isomap/image
+```
+
+These routes move the connected Gamemaster's own view and selection, and a
+picture shows everything that Gamemaster sees, such as hidden Tokens. Do not
+pass one to players unchecked. Selecting a Token shows the map through its
+eyes. A live browser tab in the background draws nothing, so it returns 400.
+
 ### Deadlines and failures
 
 Each route has a default deadline of 10 seconds unless listed here:
@@ -200,7 +246,7 @@ Each route has a default deadline of 10 seconds unless listed here:
 | --- | --- |
 | 15 s | `GET /file-system` |
 | 20 s | `POST /execute-js`, `GET /sheet` |
-| 30 s | `POST /scene`, `PUT /scene`, `POST /switch-scene`, `POST` and `PUT /canvas/:documentType`, `GET /scene/image`, `GET /scene/image/raw`, `POST /upload` |
+| 30 s | `POST /scene`, `PUT /scene`, `POST /switch-scene`, `POST` and `PUT /canvas/:documentType`, `GET /scene/image`, `GET /scene/image/raw`, `POST /upload`, every `/isomap` route |
 | 45 s | `GET /download` |
 
 [`RELAY_REQUEST_TIMEOUT_MS`](configuration.md#environment-variables) replaces
@@ -214,9 +260,9 @@ describes cross-thread request ownership and reply leases.
 
 ## Forwarding routes
 
-The relay exposes 91 forwarding routes (70 general and 21 D&D5e). The last
-column lists parameters that must be present; routes with one-of rules appear
-under [parameters](#parameters).
+The relay exposes 94 forwarding routes (70 general, 21 D&D5e, and three for
+isometric maps). The last column lists parameters that must be present; routes
+with one-of rules appear under [parameters](#parameters).
 
 | Method | Path | WebSocket action | Required parameters |
 | --- | --- | --- | --- |
@@ -311,6 +357,9 @@ under [parameters](#parameters).
 | POST | `/dnd5e/use-feature` | `use-feature` | actorUuid |
 | POST | `/dnd5e/use-spell` | `use-spell` | actorUuid |
 | POST | `/dnd5e/use-item` | `use-item` | actorUuid |
+| GET | `/isomap/view` | `isomap-view` | — |
+| POST | `/isomap/view` | `isomap-view` | — |
+| GET | `/isomap/image` | `isomap-image` | — |
 
 ## Accepted parameters
 
@@ -408,6 +457,9 @@ Names marked `*` are required. The source list gives the lookup order:
 - `POST /dnd5e/use-feature`: `actorUuid*:string (body/query)`, `clientId:string (query)`, `abilityUuid:string (body/query)`, `abilityName:string (body/query)`, `targetUuid:string (body/query)`, `targetName:string (body/query)`, `userId:string (query/body)`
 - `POST /dnd5e/use-spell`: `actorUuid*:string (body/query)`, `clientId:string (query)`, `abilityUuid:string (body/query)`, `abilityName:string (body/query)`, `targetUuid:string (body/query)`, `targetName:string (body/query)`, `userId:string (query/body)`
 - `POST /dnd5e/use-item`: `actorUuid*:string (body/query)`, `clientId:string (query)`, `abilityUuid:string (body/query)`, `abilityName:string (body/query)`, `targetUuid:string (body/query)`, `targetName:string (body/query)`, `userId:string (query/body)`
+- `GET /isomap/view`: `clientId:string (query)`
+- `POST /isomap/view`: `clientId:string (query)`, `cellX:number (body/query)`, `cellY:number (body/query)`, `zoom:number (body/query)`, `fit:boolean (body/query)`, `tokens:array (body/query)`, `select:array (body/query)`, `surface:string (body/query)`
+- `GET /isomap/image`: `clientId:string (query)`, `format:string (query)`, `quality:number (query)`, `width:number (query)`
 
 ## Upstream compatibility
 
