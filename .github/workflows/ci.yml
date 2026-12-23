@@ -19,8 +19,8 @@ env:
   # Titan release source rock, in the validation profile.
   LUA_RELEASE: v5.5.1-1
   LUAROCKS_VERSION: "3.13.0"
-  TITAN_RELEASE: v0.7.0
-  TITAN_ROCK: titan-0.7.0-1.src.rock
+  TITAN_RELEASE: v0.7.1
+  TITAN_ROCK: titan-0.7.1-1.src.rock
   TITAN_NODE_VERSION: "26.15.0"
   TITAN_BUILD_PROFILE: validation
   # titan-mk comes from the mascarenhas/mk GitHub release until it is
@@ -195,10 +195,10 @@ jobs:
           test -f "$TITAN_PREFIX/lib/titan/0.7/mk.a"
 
       - name: Lint the rockspec
-        run: luarocks lint foundry-relay-0.2.0-1.rockspec
+        run: luarocks lint foundry-relay-0.3.0-1.rockspec
 
       - name: Build and run the relay test suite
-        run: luarocks test foundry-relay-0.2.0-1.rockspec
+        run: luarocks test foundry-relay-0.3.0-1.rockspec
 
       - name: Install, run, and remove the foundry-relay rock
         run: bash .github/scripts/package-smoke.sh "$RUNNER_TEMP/fr-package-smoke"
@@ -346,10 +346,10 @@ jobs:
           test -f "$TITAN_PREFIX/lib/titan/0.7/mk.a"
 
       - name: Lint the rockspec
-        run: luarocks lint foundry-relay-0.2.0-1.rockspec
+        run: luarocks lint foundry-relay-0.3.0-1.rockspec
 
       - name: Build and run the relay test suite
-        run: luarocks test foundry-relay-0.2.0-1.rockspec
+        run: luarocks test foundry-relay-0.3.0-1.rockspec
 
       - name: Install, run, and remove the foundry-relay rock
         run: bash .github/scripts/package-smoke.sh "$RUNNER_TEMP/fr-package-smoke"
@@ -609,7 +609,7 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="$(cygpath -u "$TITAN_PREFIX")/bin:/clang64/bin:$PATH"
-          luarocks.exe --lua-version=5.5 --tree="$TITAN_PREFIX" lint foundry-relay-0.2.0-1.rockspec
+          luarocks.exe --lua-version=5.5 --tree="$TITAN_PREFIX" lint foundry-relay-0.3.0-1.rockspec
 
       # Builds the relocatable application and test payloads, audits every PE
       # import table, relocates the application to a Unicode path without the
@@ -628,7 +628,7 @@ jobs:
           unset LD
           export PATH="$(cygpath -u "$TITAN_PREFIX")/bin:/clang64/bin:$PATH"
           export RELAY_TEST_OPENSSL="$(cygpath -w /clang64/bin/openssl.exe)"
-          luarocks.exe --lua-version=5.5 --tree="$TITAN_PREFIX" test foundry-relay-0.2.0-1.rockspec
+          luarocks.exe --lua-version=5.5 --tree="$TITAN_PREFIX" test foundry-relay-0.3.0-1.rockspec
 
       - name: Install, run, and remove the foundry-relay rock
         run: |

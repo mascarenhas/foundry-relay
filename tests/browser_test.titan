@@ -59,6 +59,10 @@ function test_installed_chromium_owned_lifetime(context: test.Context)
       test.assert(port ~= nil)
       test.assert(instance:running() and fs.lstat(profile) ~= nil)
       test.assert(instance:cdp():evaluate("6 * 7", instance:session(), 5000) == 42)
+      test.assert(instance:cdp():evaluate("document.createElement('canvas').getContext('webgl2') !== null",
+        instance:session(), 10000) == true, "Headless browser has no WebGL2, which Foundry requires")
+      test.assert(instance:cdp():evaluate("innerWidth >= 1366", instance:session(), 5000) == true,
+        "Headless page is narrower than Foundry supports")
       if index == 2 then instance:cdp():abort() end
       instance:close()
       test.assert(not instance:running() and fs.lstat(profile) == nil,

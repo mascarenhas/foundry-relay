@@ -11,7 +11,7 @@ set -euxo pipefail
 
 workspace=${1:?usage: package-smoke.sh ABSENT_WORKSPACE}
 sdk=${TITAN_PREFIX:?set TITAN_PREFIX to the Titan SDK}
-rockspec=foundry-relay-0.2.0-1.rockspec
+rockspec=foundry-relay-0.3.0-1.rockspec
 lib=$sdk/lib/titan/0.7
 api_key=package-smoke-api-key
 pairing_code=SMOKE1

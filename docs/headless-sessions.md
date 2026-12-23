@@ -176,7 +176,10 @@ directories.
 `Browser:initialize` spawns Chromium with `--user-data-dir`,
 `--remote-debugging-address=127.0.0.1`, `--remote-debugging-port=0`,
 `--no-first-run`, `--no-default-browser-check`, `about:blank`, and (when
-`headless` is true) `--headless=new`. Passing
+`headless` is true) `--headless=new`, `--enable-unsafe-swiftshader`, and
+`--window-size=1440,900`. Foundry needs WebGL to show even its login form, and
+Chrome offers it without a usable GPU only when SwiftShader is enabled
+explicitly. Passing
 `os.with_env("FOUNDRY_REST_API_KEY", "")` and
 `os.with_env("FOUNDRY_PAIRING_CODE", "")` retains desktop D-Bus variables
 required by Flatpak launchers while withholding relay secrets. Background
