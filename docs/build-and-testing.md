@@ -2,7 +2,7 @@
 
 Both the `foundry-relay` server and its 15-module test suite compile directly
 to native code with `titanc`, orchestrated by
-[`foundry-relay-0.2.0-1.rockspec`](../foundry-relay-0.2.0-1.rockspec) (format
+[`foundry-relay-0.3.0-1.rockspec`](../foundry-relay-0.3.0-1.rockspec) (format
 `3.0`, `MIT` license, dependencies `lua ~> 5.5`, `titan ~> 0.7`, and
 `titan-mk ~> 0.2`) and [`scripts/rock-test.lua`](../scripts/rock-test.lua).
 Neither artifact depends on the Titan compiler at runtime. On POSIX, the server
@@ -20,22 +20,22 @@ and matching providers without pinning a Titan source revision; see
 [Build, install, and test](../README.md#build-install-and-test) for quickstart
 commands.
 
-[`foundry-relay-0.2.0-1.rockspec`](../foundry-relay-0.2.0-1.rockspec) and
+[`foundry-relay-0.3.0-1.rockspec`](../foundry-relay-0.3.0-1.rockspec) and
 [`scripts/rock-test.lua`](../scripts/rock-test.lua) compile two native images
 under `build/`:
 
-- `luarocks make foundry-relay-0.2.0-1.rockspec` compiles root module
+- `luarocks make foundry-relay-0.3.0-1.rockspec` compiles root module
   `foundry_relay` (`--incremental --static --output build --exe
   build/foundry-relay foundry_relay`) and installs the standalone executable to
   `<tree>/bin/foundry-relay`. Remove it with `luarocks remove foundry-relay`.
-- `luarocks test foundry-relay-0.2.0-1.rockspec` invokes
+- `luarocks test foundry-relay-0.3.0-1.rockspec` invokes
   [`scripts/rock-test.lua`](../scripts/rock-test.lua), which compiles both
   `build/foundry-relay` and the native `titan.test` runner `build/relay-tests`
   (`--incremental --static --output build --test --tree . --test-dir tests
   --exe build/relay-tests`), collecting every `tests/*_test.titan` module, and
   runs `RELAY_TEST_EXECUTABLE=build/foundry-relay build/relay-tests`. Pass
   runner arguments after `--`, such as
-  `luarocks test foundry-relay-0.2.0-1.rockspec -- --filter='^tests[.]api_test'`.
+  `luarocks test foundry-relay-0.3.0-1.rockspec -- --filter='^tests[.]api_test'`.
 
 Both commands invoke `titanc` directly; the compiler owns import discovery,
 dependency scheduling, object certification, and final-link reuse. An unchanged
@@ -76,14 +76,14 @@ against the shared `titan.dll` and `mk.dll` providers inside `lib/titan/0.7`
 
 ### LuaRocks install and test on Windows
 
-[`foundry-relay-0.2.0-1.rockspec`](../foundry-relay-0.2.0-1.rockspec) defines
+[`foundry-relay-0.3.0-1.rockspec`](../foundry-relay-0.3.0-1.rockspec) defines
 `platforms.windows` build and install rules:
 
-- `luarocks make foundry-relay-0.2.0-1.rockspec` builds
+- `luarocks make foundry-relay-0.3.0-1.rockspec` builds
   `build\bin\foundry-relay.exe` with `titanc.exe` and installs it into
   `<tree>\bin` (it loads `titan.dll` and `mk.dll` from `<tree>\lib\titan\0.7`).
   Remove the rock cleanly with `luarocks remove foundry-relay`.
-- `luarocks test foundry-relay-0.2.0-1.rockspec` builds
+- `luarocks test foundry-relay-0.3.0-1.rockspec` builds
   `build\bin\foundry-relay.exe` and `build\bin\relay-tests.exe`
   (`--test-exclude tests.process_test`) via
   [`scripts/rock-test.lua`](../scripts/rock-test.lua) and runs the suite with
@@ -154,7 +154,7 @@ four end-to-end delivery checks:
 
 ## Test architecture
 
-`luarocks test foundry-relay-0.2.0-1.rockspec` executes `build/relay-tests`
+`luarocks test foundry-relay-0.3.0-1.rockspec` executes `build/relay-tests`
 with `RELAY_TEST_EXECUTABLE=build/foundry-relay` on POSIX (or
 `build\bin\relay-tests.exe` on Windows). The 15 native `tests/*_test.titan`
 modules partition across four verification layers (routing, logging, `413`

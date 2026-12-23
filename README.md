@@ -25,12 +25,12 @@ headers with `pkg-config`.
 
 ```sh
 export PATH=/path/to/titan-prefix/bin:$PATH
-luarocks make foundry-relay-0.2.0-1.rockspec
-luarocks test foundry-relay-0.2.0-1.rockspec
-luarocks test foundry-relay-0.2.0-1.rockspec -- --filter='^tests[.]integration_test'
+luarocks make foundry-relay-0.3.0-1.rockspec
+luarocks test foundry-relay-0.3.0-1.rockspec
+luarocks test foundry-relay-0.3.0-1.rockspec -- --filter='^tests[.]integration_test'
 ```
 
-On Linux and macOS, `luarocks make foundry-relay-0.2.0-1.rockspec` compiles
+On Linux and macOS, `luarocks make foundry-relay-0.3.0-1.rockspec` compiles
 `build/foundry-relay` via `titanc --incremental --static --output build`
 against system OpenSSL and installs it as `<tree>/bin/foundry-relay` (remove
 with `luarocks remove foundry-relay`). `luarocks test` builds
@@ -42,7 +42,7 @@ suite. On Windows, `luarocks make` installs `foundry-relay.exe` (remove with
 For `OPENSSL_MODE=bundled`, optional Chrome and OpenSSL test variables, and
 Windows rockspec and relocatable payload builds, see
 [Build and testing](docs/build-and-testing.md). For native executable line
-coverage (`luarocks test foundry-relay-0.2.0-1.rockspec -- --coverage`), see
+coverage (`luarocks test foundry-relay-0.3.0-1.rockspec -- --coverage`), see
 [Coverage](docs/coverage.md).
 
 ## Run

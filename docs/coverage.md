@@ -22,7 +22,7 @@ From the repository root, with the prepared SDK on `PATH`:
 
 ```sh
 export PATH=/path/to/titan-sdk/bin:$PATH
-luarocks test foundry-relay-0.2.0-1.rockspec -- --coverage
+luarocks test foundry-relay-0.3.0-1.rockspec -- --coverage
 ```
 
 [`scripts/rock-test.lua`](../scripts/rock-test.lua) handles `--coverage` by

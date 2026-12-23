@@ -92,7 +92,7 @@ Use this index to jump directly to a Titan language or standard-library pattern 
 | Non-suspending `async.BufferedSubscription` producer/consumer queues | `Engine` (`outbox`) ([`relay/world.titan`](../relay/world.titan)) | [Ch. 1](threading.md) |
 | Asynchronous `sqlite3` transactions and synchronous `get_autocommit` rollback guards | `retry_operation`, `Store:pair` ([`relay/store.titan`](../relay/store.titan)) | [Ch. 3](persistence-and-logging.md) |
 | Nominal `interface` encapsulation, OpenSSL C FFI, stack C arrays, and `gc.finalizable` | `Key`, `NativeKey`, `generate`, `NativeKey:decrypt` ([`relay/session_crypto.titan`](../relay/session_crypto.titan)) | [Ch. 4](headless-sessions.md) |
-| LuaRocks packaging, native `titan.test` suites, white-box `.titan` test imports, and dual-tree `--coverage` | [`foundry-relay-0.2.0-1.rockspec`](../foundry-relay-0.2.0-1.rockspec), [`scripts/rock-test.lua`](../scripts/rock-test.lua), [`tests/threading_test.titan`](../tests/threading_test.titan) | [App. A](build-and-testing.md), [App. B](coverage.md) |
+| LuaRocks packaging, native `titan.test` suites, white-box `.titan` test imports, and dual-tree `--coverage` | [`foundry-relay-0.3.0-1.rockspec`](../foundry-relay-0.3.0-1.rockspec), [`scripts/rock-test.lua`](../scripts/rock-test.lua), [`tests/threading_test.titan`](../tests/threading_test.titan) | [App. A](build-and-testing.md), [App. B](coverage.md) |
 ## Table of contents
 
 ### Usage guides
