@@ -15,18 +15,15 @@ concurrency:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-  # The SDK every job builds: Titan's Lua fork, stock LuaRocks, and the
-  # Titan release source rock, in the validation profile.
+  # The SDK every job builds: Titan's Lua fork, stock LuaRocks, and the latest
+  # Titan and titan-mk rocks in their pinned series from LuaRocks, in the
+  # validation profile.
   LUA_RELEASE: v5.5.1-1
   LUAROCKS_VERSION: "3.13.0"
-  TITAN_RELEASE: v0.7.1
-  TITAN_ROCK: titan-0.7.1-1.src.rock
+  TITAN_SERIES: "0.7"
+  MK_SERIES: "0.2"
   TITAN_NODE_VERSION: "26.15.0"
   TITAN_BUILD_PROFILE: validation
-  # titan-mk comes from the mascarenhas/mk GitHub release until it is
-  # published on LuaRocks.
-  MK_RELEASE: v0.2.0
-  MK_ROCK: titan-mk-0.2.0-1.src.rock
 
 jobs:
   linux:
@@ -72,43 +69,33 @@ jobs:
           node --version
           node -e "if (typeof WebAssembly.Suspending !== 'function' || typeof WebAssembly.promising !== 'function') process.exit(1)"
 
-      # A release can be re-cut under the same tag: the cache names the exact
-      # source rock digest and the commit the tag currently selects.
-      - name: Identify the Titan release
-        id: release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: &identify-release |
+      # Resolve the latest installable Titan and titan-mk rocks in their pinned
+      # series from LuaRocks before restoring the SDK cache so a new Titan 0.7.x
+      # release busts the cache and the installed version matches the cache key.
+      - name: Resolve latest Titan and titan-mk rocks
+        id: rocks
+        run: &resolve-rocks |
           set -euo pipefail
-          # Strip CR: on Windows this runs in Git Bash around the native gh.exe.
-          commit=$(gh api "repos/mascarenhas/titan/commits/$TITAN_RELEASE" --jq '.sha' | tr -d '\r')
-          [[ $commit =~ ^[0-9a-f]{40}$ ]]
-          digest=$(gh api "repos/mascarenhas/titan/releases/tags/$TITAN_RELEASE" --jq "
-            [.assets[] | select(.name == \"$TITAN_ROCK\")] | select(length == 1) | first |
-            .digest | select(type == \"string\" and test(\"^sha256:[0-9a-f]{64}$\")) |
-            sub(\"^sha256:\"; \"\")" | tr -d '\r')
-          [[ $digest =~ ^[0-9a-f]{64}$ ]]
-          echo "commit=$commit" >> "$GITHUB_OUTPUT"
-          echo "rock-sha256=$digest" >> "$GITHUB_OUTPUT"
-
-      # titan-mk is verified the same way: the commit its tag selects and the
-      # digest of its single source rock asset.
-      - name: Identify the titan-mk release
-        id: mk-release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: &identify-mk-release |
-          set -euo pipefail
-          # Strip CR: on Windows this runs in Git Bash around the native gh.exe.
-          commit=$(gh api "repos/mascarenhas/mk/commits/$MK_RELEASE" --jq '.sha' | tr -d '\r')
-          [[ $commit =~ ^[0-9a-f]{40}$ ]]
-          digest=$(gh api "repos/mascarenhas/mk/releases/tags/$MK_RELEASE" --jq "
-            [.assets[] | select(.name == \"$MK_ROCK\")] | select(length == 1) | first |
-            .digest | select(type == \"string\" and test(\"^sha256:[0-9a-f]{64}$\")) |
-            sub(\"^sha256:\"; \"\")" | tr -d '\r')
-          [[ $digest =~ ^[0-9a-f]{64}$ ]]
-          echo "commit=$commit" >> "$GITHUB_OUTPUT"
-          echo "rock-sha256=$digest" >> "$GITHUB_OUTPUT"
+          manifest=$(curl -fsSL --compressed --retry 3 https://luarocks.org/manifest-5.5)
+          titan_ver=$(printf '%s' "$manifest" \
+            | TITAN_SERIES="$TITAN_SERIES" ROCK_NAME=titan perl .github/scripts/resolve-titan-rock.pl \
+            | tr -d '\r')
+          mk_ver=$(printf '%s' "$manifest" \
+            | TITAN_SERIES="$MK_SERIES" ROCK_NAME=titan-mk perl .github/scripts/resolve-titan-rock.pl \
+            | tr -d '\r')
+          [[ $titan_ver =~ ^[0-9]+(\.[0-9]+)+-[0-9]+$ ]]
+          [[ $titan_ver == "$TITAN_SERIES".* || $titan_ver == "$TITAN_SERIES"-* ]]
+          [[ $mk_ver =~ ^[0-9]+(\.[0-9]+)+-[0-9]+$ ]]
+          [[ $mk_ver == "$MK_SERIES".* || $mk_ver == "$MK_SERIES"-* ]]
+          echo "Resolved LuaRocks packages: titan $titan_ver, titan-mk $mk_ver"
+          output_file=$GITHUB_OUTPUT
+          if command -v cygpath >/dev/null 2>&1; then
+            output_file=$(cygpath -u "$output_file")
+          fi
+          {
+            echo "titan=$titan_ver"
+            echo "mk=$mk_ver"
+          } >> "$output_file"
 
       - name: Identify the native toolchain
         id: toolchain
@@ -122,19 +109,19 @@ jobs:
           } | tee "$RUNNER_TEMP/titan-toolchain"
           echo "digest=$(sha256sum "$RUNNER_TEMP/titan-toolchain" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
-      # No fallback keys: another source rock or toolchain is never a valid
-      # hit. Bump layout-v1 when the install recipe or cached layout changes.
+      # No fallback keys: another Titan version or toolchain is never a valid
+      # hit. Bump layout-v2 when the install recipe or cached layout changes.
       - name: Restore the Titan SDK
         id: sdk-cache
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.TITAN_PREFIX }}
-          key: titan-sdk-layout-v1-ubuntu-24.04-${{ runner.arch }}-${{ env.TITAN_BUILD_PROFILE }}-openssl-${{ env.OPENSSL_MODE }}-lua-${{ env.LUA_RELEASE }}-luarocks-${{ env.LUAROCKS_VERSION }}-${{ env.TITAN_RELEASE }}-${{ steps.release.outputs.commit }}-rock-${{ steps.release.outputs.rock-sha256 }}-toolchain-${{ steps.toolchain.outputs.digest }}
+          key: titan-sdk-layout-v2-ubuntu-24.04-${{ runner.arch }}-${{ env.TITAN_BUILD_PROFILE }}-openssl-${{ env.OPENSSL_MODE }}-lua-${{ env.LUA_RELEASE }}-luarocks-${{ env.LUAROCKS_VERSION }}-titan-${{ steps.rocks.outputs.titan }}-toolchain-${{ steps.toolchain.outputs.digest }}
 
-      - name: Build Lua, LuaRocks, and the Titan release rock
+      - name: Build Lua, LuaRocks, and Titan
         if: steps.sdk-cache.outputs.cache-hit != 'true'
         env:
-          ROCK_SHA256: ${{ steps.release.outputs.rock-sha256 }}
+          TITAN_ROCK_VERSION: ${{ steps.rocks.outputs.titan }}
         run: |
           set -euo pipefail
           sources="$RUNNER_TEMP/titan-sources"
@@ -154,12 +141,12 @@ jobs:
               --with-lua="$TITAN_PREFIX" --force-config &&
             make LUA_DIR="$TITAN_PREFIX" &&
             make install LUA_DIR="$TITAN_PREFIX")
-          curl -fL --retry 3 -o "$TITAN_ROCK" \
-            "https://github.com/mascarenhas/titan/releases/download/$TITAN_RELEASE/$TITAN_ROCK"
-          echo "$ROCK_SHA256  $TITAN_ROCK" | sha256sum --check --strict
-          PATH="$TITAN_PREFIX/bin:$PATH" "$TITAN_PREFIX/bin/luarocks" install "$TITAN_ROCK"
+          PATH="$TITAN_PREFIX/bin:$PATH" "$TITAN_PREFIX/bin/luarocks" \
+            --tree="$TITAN_PREFIX" install titan "$TITAN_ROCK_VERSION"
 
       - name: Validate the Titan SDK
+        env:
+          TITAN_ROCK_VERSION: ${{ steps.rocks.outputs.titan }}
         run: &validate-unix-sdk |
           set -euo pipefail
           test -x "$TITAN_PREFIX/bin/titanc"
@@ -167,6 +154,9 @@ jobs:
           test -s "$TITAN_PREFIX/lib/titan/0.7/lib/titan-runtime.a"
           test "$(cat "$TITAN_PREFIX/lib/titan/0.7/build-profile")" = "$TITAN_BUILD_PROFILE"
           test "$("$TITAN_PREFIX/bin/titanc" --print-root)" = "$TITAN_PREFIX"
+          installed=$("$TITAN_PREFIX/bin/luarocks" --tree="$TITAN_PREFIX" list --porcelain titan \
+            | awk '$1 == "titan" && $3 == "installed" { print $2 }')
+          test "$installed" = "$TITAN_ROCK_VERSION"
           echo "$TITAN_PREFIX/bin" >> "$GITHUB_PATH"
 
       # Save the bare SDK, before titan-mk and foundry-relay are installed.
@@ -177,20 +167,15 @@ jobs:
           path: ${{ env.TITAN_PREFIX }}
           key: ${{ steps.sdk-cache.outputs.cache-primary-key }}
 
-      # From the mascarenhas/mk GitHub release until titan-mk is on LuaRocks.
-      - name: Install the titan-mk release rock
+      - name: Install titan-mk from LuaRocks
         env:
-          MK_COMMIT: ${{ steps.mk-release.outputs.commit }}
-          MK_ROCK_SHA256: ${{ steps.mk-release.outputs.rock-sha256 }}
-        run: |
+          MK_ROCK_VERSION: ${{ steps.rocks.outputs.mk }}
+        run: &install-unix-mk |
           set -euo pipefail
-          echo "titan-mk $MK_RELEASE at $MK_COMMIT"
-          mkdir -p "$RUNNER_TEMP/titan-mk"
-          cd "$RUNNER_TEMP/titan-mk"
-          curl -fL --retry 3 -o "$MK_ROCK" \
-            "https://github.com/mascarenhas/mk/releases/download/$MK_RELEASE/$MK_ROCK"
-          echo "$MK_ROCK_SHA256  $MK_ROCK" | sha256sum --check --strict
-          luarocks install "$MK_ROCK"
+          luarocks --tree="$TITAN_PREFIX" install titan-mk "$MK_ROCK_VERSION"
+          installed=$(luarocks --tree="$TITAN_PREFIX" list --porcelain titan-mk \
+            | awk '$1 == "titan-mk" && $3 == "installed" { print $2 }')
+          test "$installed" = "$MK_ROCK_VERSION"
           test -f "$TITAN_PREFIX/lib/titan/0.7/mk.so"
           test -f "$TITAN_PREFIX/lib/titan/0.7/mk.a"
 
@@ -252,17 +237,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Identify the Titan release
-        id: release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: *identify-release
-
-      - name: Identify the titan-mk release
-        id: mk-release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: *identify-mk-release
+      - name: Resolve latest Titan and titan-mk rocks
+        id: rocks
+        run: *resolve-rocks
 
       - name: Identify the native toolchain
         id: toolchain
@@ -279,19 +256,19 @@ jobs:
           } | tee "$RUNNER_TEMP/titan-toolchain"
           echo "digest=$(shasum -a 256 "$RUNNER_TEMP/titan-toolchain" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
-      # No fallback keys. Bump layout-v1 when the install recipe or cached
+      # No fallback keys. Bump layout-v2 when the install recipe or cached
       # layout changes.
       - name: Restore the Titan SDK
         id: sdk-cache
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.TITAN_PREFIX }}
-          key: titan-sdk-layout-v1-macos-15-${{ runner.arch }}-${{ env.TITAN_BUILD_PROFILE }}-openssl-${{ env.OPENSSL_MODE }}-lua-${{ env.LUA_RELEASE }}-luarocks-${{ env.LUAROCKS_VERSION }}-${{ env.TITAN_RELEASE }}-${{ steps.release.outputs.commit }}-rock-${{ steps.release.outputs.rock-sha256 }}-toolchain-${{ steps.toolchain.outputs.digest }}
+          key: titan-sdk-layout-v2-macos-15-${{ runner.arch }}-${{ env.TITAN_BUILD_PROFILE }}-openssl-${{ env.OPENSSL_MODE }}-lua-${{ env.LUA_RELEASE }}-luarocks-${{ env.LUAROCKS_VERSION }}-titan-${{ steps.rocks.outputs.titan }}-toolchain-${{ steps.toolchain.outputs.digest }}
 
-      - name: Build Lua, LuaRocks, and the Titan release rock
+      - name: Build Lua, LuaRocks, and Titan
         if: steps.sdk-cache.outputs.cache-hit != 'true'
         env:
-          ROCK_SHA256: ${{ steps.release.outputs.rock-sha256 }}
+          TITAN_ROCK_VERSION: ${{ steps.rocks.outputs.titan }}
         run: |
           set -euo pipefail
           readline=$(brew --prefix readline)
@@ -313,12 +290,12 @@ jobs:
               --with-lua="$TITAN_PREFIX" --force-config &&
             make LUA_DIR="$TITAN_PREFIX" &&
             make install LUA_DIR="$TITAN_PREFIX")
-          curl -fL --retry 3 -o "$TITAN_ROCK" \
-            "https://github.com/mascarenhas/titan/releases/download/$TITAN_RELEASE/$TITAN_ROCK"
-          echo "$ROCK_SHA256  $TITAN_ROCK" | shasum -a 256 --check --strict
-          PATH="$TITAN_PREFIX/bin:$PATH" "$TITAN_PREFIX/bin/luarocks" install "$TITAN_ROCK"
+          PATH="$TITAN_PREFIX/bin:$PATH" "$TITAN_PREFIX/bin/luarocks" \
+            --tree="$TITAN_PREFIX" install titan "$TITAN_ROCK_VERSION"
 
       - name: Validate the Titan SDK
+        env:
+          TITAN_ROCK_VERSION: ${{ steps.rocks.outputs.titan }}
         run: *validate-unix-sdk
 
       - name: Save the Titan SDK
@@ -328,22 +305,10 @@ jobs:
           path: ${{ env.TITAN_PREFIX }}
           key: ${{ steps.sdk-cache.outputs.cache-primary-key }}
 
-      # From the mascarenhas/mk GitHub release until titan-mk is on LuaRocks.
-      - name: Install the titan-mk release rock
+      - name: Install titan-mk from LuaRocks
         env:
-          MK_COMMIT: ${{ steps.mk-release.outputs.commit }}
-          MK_ROCK_SHA256: ${{ steps.mk-release.outputs.rock-sha256 }}
-        run: |
-          set -euo pipefail
-          echo "titan-mk $MK_RELEASE at $MK_COMMIT"
-          mkdir -p "$RUNNER_TEMP/titan-mk"
-          cd "$RUNNER_TEMP/titan-mk"
-          curl -fL --retry 3 -o "$MK_ROCK" \
-            "https://github.com/mascarenhas/mk/releases/download/$MK_RELEASE/$MK_ROCK"
-          echo "$MK_ROCK_SHA256  $MK_ROCK" | shasum -a 256 --check --strict
-          luarocks install "$MK_ROCK"
-          test -f "$TITAN_PREFIX/lib/titan/0.7/mk.so"
-          test -f "$TITAN_PREFIX/lib/titan/0.7/mk.a"
+          MK_ROCK_VERSION: ${{ steps.rocks.outputs.mk }}
+        run: *install-unix-mk
 
       - name: Lint the rockspec
         run: luarocks lint foundry-relay-0.3.0-1.rockspec
@@ -417,21 +382,9 @@ jobs:
           cp -a . /c/fr-ci
           df -h /c
 
-      - name: Identify the Titan release
-        id: release
-        shell: bash
-        working-directory: ${{ github.workspace }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: *identify-release
-
-      - name: Identify the titan-mk release
-        id: mk-release
-        shell: bash
-        working-directory: ${{ github.workspace }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: *identify-mk-release
+      - name: Resolve latest Titan and titan-mk rocks
+        id: rocks
+        run: *resolve-rocks
 
       - name: Identify the CLANG64 toolchain
         id: toolchain
@@ -446,23 +399,23 @@ jobs:
           } | tee /tmp/titan-windows-toolchain | sha256sum | cut -d' ' -f1)
           echo "digest=$digest" >> "$(cygpath -u "$GITHUB_OUTPUT")"
 
-      # No fallback keys. Bump layout-v2 when the install recipe or cached
+      # No fallback keys. Bump layout-v3 when the install recipe or cached
       # layout changes.
       - name: Restore the Titan SDK
         id: sdk-cache
         uses: actions/cache/restore@v4
         with:
           path: C:/titan-sdk
-          key: titan-sdk-layout-v2-windows-2025-vs2026-${{ runner.arch }}-CLANG64-${{ env.TITAN_BUILD_PROFILE }}-openssl-${{ env.OPENSSL_MODE }}-lua-${{ env.LUA_RELEASE }}-luarocks-${{ env.LUAROCKS_VERSION }}-${{ env.TITAN_RELEASE }}-${{ steps.release.outputs.commit }}-rock-${{ steps.release.outputs.rock-sha256 }}-toolchain-${{ steps.toolchain.outputs.digest }}
+          key: titan-sdk-layout-v3-windows-2025-vs2026-${{ runner.arch }}-CLANG64-${{ env.TITAN_BUILD_PROFILE }}-openssl-${{ env.OPENSSL_MODE }}-lua-${{ env.LUA_RELEASE }}-luarocks-${{ env.LUAROCKS_VERSION }}-titan-${{ steps.rocks.outputs.titan }}-toolchain-${{ steps.toolchain.outputs.digest }}
 
       # Bootstrap Titan's Lua 5.5.1 DLL/SDK and standalone LuaRocks 3.13.0
       # matching Titan's Makefile.win and scripts/install_windows_luarocks.sh,
-      # then install the SHA-256-verified Titan release source rock.
-      - name: Build Lua, LuaRocks, and Titan from the release rock
+      # then install the resolved Titan rock from LuaRocks.
+      - name: Build Lua, LuaRocks, and Titan
         if: steps.sdk-cache.outputs.cache-hit != 'true'
         working-directory: C:/
         env:
-          ROCK_SHA256: ${{ steps.release.outputs.rock-sha256 }}
+          TITAN_ROCK_VERSION: ${{ steps.rocks.outputs.titan }}
         run: |
           set -euo pipefail
           unset LD
@@ -530,17 +483,16 @@ jobs:
           cp "$sources/luarocks/luarocks-$LUAROCKS_VERSION-windows-64/luarocks-admin.exe" "$sdk/bin/luarocks-admin.exe"
           cp "$sources/luarocks/luarocks-$LUAROCKS_VERSION-windows-64/luarocks.exe" "$sdk/bin/luarocks.exe"
 
-          # 3. Fetch, verify, and install the Titan release source rock.
-          curl -fL --retry 3 -o "$TITAN_ROCK" \
-            "https://github.com/mascarenhas/titan/releases/download/$TITAN_RELEASE/$TITAN_ROCK"
-          echo "$ROCK_SHA256  $TITAN_ROCK" | sha256sum --check --strict
+          # 3. Install the resolved Titan rock into the SDK prefix.
           win_tmp=$(cygpath -w "$tmp_dir")
           TEMP="$win_tmp" TMP="$win_tmp" CC="clang.exe" \
             PATH="$sdk/bin:/clang64/bin:$(cygpath -u "$TITAN_NODE_WIN_DIR"):$PATH" \
             "$sdk/bin/luarocks.exe" --lua-version=5.5 --tree="$win_prefix" \
-            install "$TITAN_ROCK"
+            install titan "$TITAN_ROCK_VERSION"
 
       - name: Validate the Titan SDK
+        env:
+          TITAN_ROCK_VERSION: ${{ steps.rocks.outputs.titan }}
         run: |
           set -euo pipefail
           export PATH="/clang64/bin:$PATH"
@@ -572,11 +524,9 @@ jobs:
           test "$(tr -d '\r' < "$sdk/lib/titan/0.7/build-profile")" = "$TITAN_BUILD_PROFILE"
           root=$("$sdk/bin/titanc.exe" --print-root | tr -d '\r')
           test "$(cygpath -m "$root")" = "$win_prefix"
-          rock_ver=${TITAN_ROCK#titan-}
-          rock_ver=${rock_ver%.src.rock}
           installed=$("$sdk/bin/luarocks.exe" --lua-version=5.5 --tree="$win_prefix" list --porcelain titan \
             | tr -d '\r' | awk '$1 == "titan" && $3 == "installed" { print $2 }')
-          test "$installed" = "$rock_ver"
+          test "$installed" = "$TITAN_ROCK_VERSION"
 
       # Save the bare SDK, before titan-mk and foundry-relay are installed.
       - name: Save the Titan SDK
@@ -586,23 +536,19 @@ jobs:
           path: C:/titan-sdk
           key: ${{ steps.sdk-cache.outputs.cache-primary-key }}
 
-      # From the mascarenhas/mk GitHub release until titan-mk is on LuaRocks;
-      # its post_install hook publishes mk.dll through titan-install.
-      - name: Install the titan-mk release rock
+      # Install titan-mk from LuaRocks; its post_install hook publishes mk.dll
+      # through titan-install.
+      - name: Install titan-mk from LuaRocks
         env:
-          MK_COMMIT: ${{ steps.mk-release.outputs.commit }}
-          MK_ROCK_SHA256: ${{ steps.mk-release.outputs.rock-sha256 }}
+          MK_ROCK_VERSION: ${{ steps.rocks.outputs.mk }}
         run: |
           set -euo pipefail
           unset LD
           export PATH="$(cygpath -u "$TITAN_PREFIX")/bin:/clang64/bin:$PATH"
-          echo "titan-mk $MK_RELEASE at $MK_COMMIT"
-          mkdir -p /c/titan-mk
-          cd /c/titan-mk
-          curl -fL --retry 3 -o "$MK_ROCK" \
-            "https://github.com/mascarenhas/mk/releases/download/$MK_RELEASE/$MK_ROCK"
-          echo "$MK_ROCK_SHA256  $MK_ROCK" | sha256sum --check --strict
-          luarocks.exe --lua-version=5.5 --tree="$TITAN_PREFIX" install "$MK_ROCK"
+          luarocks.exe --lua-version=5.5 --tree="$TITAN_PREFIX" install titan-mk "$MK_ROCK_VERSION"
+          installed=$(luarocks.exe --lua-version=5.5 --tree="$TITAN_PREFIX" list --porcelain titan-mk \
+            | tr -d '\r' | awk '$1 == "titan-mk" && $3 == "installed" { print $2 }')
+          test "$installed" = "$MK_ROCK_VERSION"
           test -f "$(cygpath -u "$TITAN_PREFIX")/lib/titan/0.7/mk.dll"
 
       - name: Lint the rockspec
